@@ -1,0 +1,470 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PetanqueCanvas, type AimPreview } from "./components/PetanqueCanvas";
+import { PetanqueAudio } from "./game/audio";
+import {
+  BOULES_PER_TEAM,
+  COURT,
+  TARGET_SCORE,
+  clamp,
+  computeAiShot,
+  createBoule,
+  createCochonnet,
+  launch,
+  placeCochonnet,
+  scoreRound,
+  stepWorld,
+  type Boule,
+  type Team,
+  type Vec,
+} from "./game/physics";
+import {
+  loadSave,
+  normalizeSave,
+  persistSave,
+  recordOutcome,
+  recordRound,
+  type SaveData,
+} from "./game/save";
+import "./game.css";
+
+type Mode = "solo" | "local";
+type Screen = "menu" | "playing" | "roundEnd" | "gameEnd";
+
+interface Scores {
+  blue: number;
+  red: number;
+}
+
+interface GameState {
+  mode: Mode;
+  round: number;
+  scores: Scores;
+  turn: Team;
+  boulesLeft: Scores;
+  boules: Boule[];
+  seed: number;
+  roundPoints: Scores | null;
+  winner: Team | null;
+}
+
+const BASE_SEED = 20261215;
+
+function makeRound(mode: Mode, round: number, scores: Scores): GameState {
+  const starter: Team = round % 2 === 1 ? "blue" : "red";
+  const spot = placeCochonnet(BASE_SEED + round * 131);
+  return {
+    mode,
+    round,
+    scores,
+    turn: starter,
+    boulesLeft: { blue: BOULES_PER_TEAM, red: BOULES_PER_TEAM },
+    boules: [createCochonnet(spot.x, spot.y)],
+    seed: BASE_SEED,
+    roundPoints: null,
+    winner: null,
+  };
+}
+
+function teamName(team: Team, mode: Mode, short = false): string {
+  if (team === "blue") return short ? "Bleu" : mode === "solo" ? "Vous" : "Joueur 1";
+  return short ? "Rouge" : mode === "solo" ? "Marcel" : "Joueur 2";
+}
+
+export default function App() {
+  const [save, setSave] = useState<SaveData>(() => loadSave());
+  const saveRef = useRef(save);
+  const [screen, setScreen] = useState<Screen>("menu");
+  const screenRef = useRef<Screen>("menu");
+  const [game, setGame] = useState<GameState | null>(null);
+  const gameRef = useRef<GameState | null>(null);
+  const [aim, setAim] = useState<AimPreview | null>(null);
+  const aimRef = useRef<AimPreview | null>(null);
+  const dragRef = useRef<{ start: Vec; current: Vec } | null>(null);
+  const [animating, setAnimating] = useState(false);
+  const busyRef = useRef(false);
+  const rafRef = useRef<number | null>(null);
+  const audioRef = useRef<PetanqueAudio | null>(null);
+  const [status, setStatus] = useState("");
+
+  if (!audioRef.current) audioRef.current = new PetanqueAudio();
+
+  const applySave = useCallback((next: SaveData) => {
+    const clean = normalizeSave(next);
+    saveRef.current = clean;
+    setSave(clean);
+    persistSave(clean);
+  }, []);
+
+  const setScreenBoth = useCallback((next: Screen) => {
+    screenRef.current = next;
+    setScreen(next);
+  }, []);
+
+  const pushGame = useCallback((next: GameState | null) => {
+    gameRef.current = next;
+    setGame(next);
+  }, []);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    audio?.setEnabled(save.soundEnabled);
+  }, [save.soundEnabled]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      audioRef.current?.dispose();
+    };
+  }, []);
+
+  const toggleSound = () => {
+    const next = normalizeSave({ ...saveRef.current, soundEnabled: !saveRef.current.soundEnabled });
+    audioRef.current?.setEnabled(next.soundEnabled);
+    applySave(next);
+    audioRef.current?.click();
+  };
+
+  const goMenu = () => {
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    busyRef.current = false;
+    setAnimating(false);
+    dragRef.current = null;
+    aimRef.current = null;
+    setAim(null);
+    pushGame(null);
+    setStatus("");
+    setScreenBoth("menu");
+    audioRef.current?.click();
+  };
+
+  const startMatch = (mode: Mode) => {
+    audioRef.current?.click();
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    busyRef.current = false;
+    setAnimating(false);
+    dragRef.current = null;
+    aimRef.current = null;
+    setAim(null);
+    const first = makeRound(mode, 1, { blue: 0, red: 0 });
+    pushGame(first);
+    setScreenBoth("playing");
+    setStatus(mode === "solo" ? "À vous de lancer : glissez vers le haut" : "Joueur 1, à vous de lancer");
+  };
+
+  const nextRound = () => {
+    const g = gameRef.current;
+    if (!g) return;
+    audioRef.current?.click();
+    const next = makeRound(g.mode, g.round + 1, g.scores);
+    pushGame(next);
+    setScreenBoth("playing");
+    setStatus(next.turn === "blue" ? "À vous de lancer : glissez vers le haut" : g.mode === "solo" ? "Marcel prépare son tir..." : "Joueur 2, à vous de lancer");
+  };
+
+  const finishThrow = useCallback(
+    (team: Team, world: Boule[]) => {
+      const g = gameRef.current;
+      if (!g) return;
+      busyRef.current = false;
+      setAnimating(false);
+      if (screenRef.current !== "playing") return;
+      if (g.boulesLeft.blue === 0 && g.boulesLeft.red === 0) {
+        const points = scoreRound(world);
+        const scores: Scores = { blue: g.scores.blue + points.blue, red: g.scores.red + points.red };
+        const winner: Team | null = scores.blue >= TARGET_SCORE ? "blue" : scores.red >= TARGET_SCORE ? "red" : null;
+        const finished: GameState = { ...g, boules: world, scores, roundPoints: points, winner };
+        pushGame(finished);
+        let nextSave = recordRound(saveRef.current, Math.max(points.blue, points.red));
+        if (winner) {
+          if (g.mode === "solo") nextSave = recordOutcome(nextSave, winner === "blue" ? "win" : "loss");
+          else nextSave = recordOutcome(nextSave, "local");
+          applySave(nextSave);
+          setStatus("");
+          setScreenBoth("gameEnd");
+          if (g.mode === "solo" && winner === "red") audioRef.current?.lose();
+          else audioRef.current?.win();
+        } else {
+          applySave(nextSave);
+          audioRef.current?.score();
+          setStatus("Manche terminée");
+          setScreenBoth("roundEnd");
+        }
+        return;
+      }
+      const nextTurn: Team = team === "blue" ? "red" : "blue";
+      const next: GameState = { ...g, turn: nextTurn, boules: world };
+      pushGame(next);
+      setStatus(
+        nextTurn === "blue"
+          ? g.mode === "solo"
+            ? "À vous de lancer : glissez vers le haut"
+            : "Joueur 1, à vous de lancer"
+          : g.mode === "solo"
+            ? "Marcel prépare son tir..."
+            : "Joueur 2, à vous de lancer",
+      );
+    },
+    [applySave, pushGame, setScreenBoth],
+  );
+
+  const performThrow = useCallback(
+    (team: Team, direction: Vec, power: number) => {
+      const g = gameRef.current;
+      if (!g || busyRef.current || screenRef.current !== "playing" || g.turn !== team) return;
+      busyRef.current = true;
+      setAnimating(true);
+      const existing = g.boules.filter((b) => b.kind === team).length;
+      const boule = createBoule(`${team}-${g.round}-${existing + 1}`, team);
+      const launched = launch(boule, direction, power);
+      const nextBoules = [...g.boules.map((b) => ({ ...b })), launched];
+      const nextLeft: Scores = { ...g.boulesLeft, [team]: Math.max(0, g.boulesLeft[team] - 1) };
+      const updated: GameState = { ...g, boules: nextBoules, boulesLeft: nextLeft, turn: team };
+      pushGame(updated);
+      dragRef.current = null;
+      aimRef.current = null;
+      setAim(null);
+      setStatus(team === "blue" ? "Boule lancée..." : `${teamName("red", g.mode)} lance...`);
+      audioRef.current?.throwBoule();
+
+      let world = nextBoules.map((b) => ({ ...b }));
+      let last = performance.now();
+      let lastClack = 0;
+      const tick = (now: number) => {
+        if (screenRef.current !== "playing") return;
+        const dt = Math.min(1 / 30, Math.max(0.001, (now - last) / 1000));
+        last = now;
+        const result = stepWorld(world, dt);
+        world = result.boules;
+        if (result.collided && now - lastClack > 110) {
+          lastClack = now;
+          audioRef.current?.clack();
+        }
+        const current = gameRef.current;
+        if (!current) return;
+        const frameState: GameState = { ...current, boules: world };
+        pushGame(frameState);
+        if (result.moving) {
+          rafRef.current = requestAnimationFrame(tick);
+        } else {
+          rafRef.current = null;
+          finishThrow(team, world);
+        }
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    },
+    [finishThrow, pushGame],
+  );
+
+  // Marcel joue tout seul en solo.
+  useEffect(() => {
+    if (screen !== "playing" || !game || game.mode !== "solo" || game.turn !== "red") return;
+    const timer = window.setTimeout(() => {
+      const current = gameRef.current;
+      if (!current || current.turn !== "red" || current.mode !== "solo" || busyRef.current) return;
+      const cochonnet = current.boules.find((b) => b.kind === "cochonnet");
+      if (!cochonnet) return;
+      const shot = computeAiShot(COURT.launch, cochonnet, current.seed + current.round * 31 + current.boules.length);
+      performThrow("red", shot.direction, shot.power);
+    }, 650);
+    return () => clearTimeout(timer);
+  }, [screen, game?.mode, game?.turn, game?.round, performThrow]);
+
+  const humanCanThrow = screen === "playing" && !animating && !!game && (game.mode === "local" || game.turn === "blue");
+
+  const handleAimStart = (point: Vec) => {
+    if (!humanCanThrow) return;
+    dragRef.current = { start: point, current: point };
+    aimRef.current = null;
+    setAim(null);
+  };
+
+  const handleAimMove = (point: Vec) => {
+    const drag = dragRef.current;
+    if (!drag || !humanCanThrow) return;
+    drag.current = point;
+    const dx = point.x - drag.start.x;
+    const dy = point.y - drag.start.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 12) {
+      aimRef.current = null;
+      setAim(null);
+      return;
+    }
+    const preview: AimPreview = {
+      direction: { x: dx / len, y: dy / len },
+      power: clamp(len / 230, 0.12, 1),
+    };
+    aimRef.current = preview;
+    setAim(preview);
+    setStatus(`Puissance ${Math.round(preview.power * 100)} % : relâchez pour lancer`);
+  };
+
+  const handleAimEnd = () => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    const current = aimRef.current;
+    aimRef.current = null;
+    setAim(null);
+    if (!drag || !humanCanThrow || !current || !gameRef.current) return;
+    performThrow(gameRef.current.turn, current.direction, current.power);
+  };
+
+  const handleAimCancel = () => {
+    dragRef.current = null;
+    aimRef.current = null;
+    setAim(null);
+    const g = gameRef.current;
+    if (g) setStatus(g.mode === "solo" ? "À vous de lancer : glissez vers le haut" : `${teamName(g.turn, g.mode)}, à vous de lancer`);
+  };
+
+  const handleQuickThrow = () => {
+    const g = gameRef.current;
+    if (!g || !humanCanThrow) return;
+    const cochonnet = g.boules.find((b) => b.kind === "cochonnet");
+    if (!cochonnet) return;
+    const shot = computeAiShot(COURT.launch, cochonnet, g.seed + g.round * 17 + g.boules.length);
+    performThrow(g.turn, shot.direction, shot.power);
+  };
+
+  const soundLabel = save.soundEnabled ? "Couper le son" : "Activer le son";
+
+  if (screen === "menu") {
+    return (
+      <main className="pt-app pt-menu">
+        <div className="pt-sun" aria-hidden />
+        <header className="pt-menu-head">
+          <p className="pt-kicker">Pétanque, soleil et mauvaise foi</p>
+          <h1>La Pétanque du Dimanche</h1>
+          <p className="pt-tagline">Le cochonnet a la flemme, les boules font le reste.</p>
+        </header>
+        <p className="pt-intro">
+          Un carré de terre battue, trois boules par équipe et un adversaire qui vise le cochonnet sans
+          trembler. Glissez vers le haut pour lancer, marquez un point par boule plus proche que la
+          meilleure adverse, et filez jusqu'à 13.
+        </p>
+        <div className="pt-actions">
+          <button type="button" className="pt-btn primary" onClick={() => startMatch("solo")}>
+            Partie solo
+          </button>
+          <button type="button" className="pt-btn" onClick={() => startMatch("local")}>
+            Deux joueurs
+          </button>
+        </div>
+        <section className="pt-menu-meta" aria-label="Statistiques et options">
+          <div className="pt-stats">
+            <span>Parties gagnées : {save.stats.wins}</span>
+            <span>Manches jouées : {save.stats.rounds}</span>
+            <span>Record de manche : {save.stats.bestRound}</span>
+          </div>
+          <button type="button" className="pt-btn small" onClick={toggleSound}>
+            {soundLabel}
+          </button>
+        </section>
+        <footer className="pt-credit">
+          Créé par Geoffroy Streit (Hylst), avec l'aide d'une IA. Graphismes générés par IA.
+        </footer>
+      </main>
+    );
+  }
+
+  if (!game) return null;
+  const blueName = teamName("blue", game.mode);
+  const redName = teamName("red", game.mode);
+
+  return (
+    <main className="pt-app pt-game">
+      <header className="pt-hud">
+        <div className={`pt-team blue ${game.turn === "blue" ? "active" : ""}`}>
+          <span className="pt-team-name">{blueName}</span>
+          <b>{game.scores.blue}</b>
+        </div>
+        <div className="pt-round">
+          <span>Manche {game.round}</span>
+          <small>Premier à {TARGET_SCORE}</small>
+        </div>
+        <div className={`pt-team red ${game.turn === "red" ? "active" : ""}`}>
+          <b>{game.scores.red}</b>
+          <span className="pt-team-name">{redName}</span>
+        </div>
+        <div className="pt-hud-tools">
+          <button type="button" className="pt-btn small" onClick={toggleSound}>
+            {soundLabel}
+          </button>
+          <button type="button" className="pt-btn small" onClick={goMenu}>
+            Menu
+          </button>
+        </div>
+      </header>
+
+      <div className="pt-board">
+        <PetanqueCanvas
+          boules={game.boules}
+          aim={aim}
+          disabled={!humanCanThrow}
+          onAimStart={handleAimStart}
+          onAimMove={handleAimMove}
+          onAimEnd={handleAimEnd}
+          onAimCancel={handleAimCancel}
+          onQuickThrow={handleQuickThrow}
+        />
+        <div className="pt-board-badges" aria-hidden>
+          <span className="pt-dot blue" />
+          <span>Boules en main : {blueName} {game.boulesLeft.blue}/3, {redName} {game.boulesLeft.red}/3</span>
+          <span className="pt-dot red" />
+        </div>
+      </div>
+
+      <p className="pt-status" data-testid="turn-status" role="status" aria-live="polite">
+        {status}
+      </p>
+      <p className="pt-hint">
+        Glissez sur le terrain dans la direction du lancer, puis relâchez. Au clavier, Espace tente un tir
+        assisté vers le cochonnet.
+      </p>
+
+      {screen === "roundEnd" && game.roundPoints && (
+        <div className="pt-overlay" role="dialog" aria-modal="true" aria-label="Manche terminée">
+          <div className="pt-panel">
+            <p className="pt-kicker">Manche {game.round}</p>
+            <h2>Manche terminée</h2>
+            <p className="pt-overlay-score">
+              {game.roundPoints.blue > 0
+                ? `${blueName} marque ${game.roundPoints.blue} point${game.roundPoints.blue > 1 ? "s" : ""}`
+                : game.roundPoints.red > 0
+                  ? `${redName} marque ${game.roundPoints.red} point${game.roundPoints.red > 1 ? "s" : ""}`
+                  : "Aucun point marqué sur cette manche"}
+            </p>
+            <p className="pt-overlay-total">
+              {blueName} {game.scores.blue} - {game.scores.red} {redName}
+            </p>
+            <button type="button" className="pt-btn primary" onClick={nextRound} autoFocus>
+              Manche suivante
+            </button>
+          </div>
+        </div>
+      )}
+
+      {screen === "gameEnd" && game.winner && (
+        <div className="pt-overlay" role="dialog" aria-modal="true" aria-label="Fin de partie">
+          <div className="pt-panel">
+            <p className="pt-kicker">Fin de partie</p>
+            <h2>{game.mode === "solo" ? (game.winner === "blue" ? "Vous gagnez !" : "Marcel gagne !") : `${teamName(game.winner, game.mode)} gagne !`}</h2>
+            <p className="pt-overlay-total">
+              {blueName} {game.scores.blue} - {game.scores.red} {redName}
+            </p>
+            <div className="pt-actions">
+              <button type="button" className="pt-btn primary" onClick={() => startMatch(game.mode)} autoFocus>
+                Rejouer
+              </button>
+              <button type="button" className="pt-btn" onClick={goMenu}>
+                Menu
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

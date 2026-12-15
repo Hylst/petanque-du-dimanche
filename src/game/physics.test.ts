@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import {
+  BOULES_PER_TEAM,
+  COURT,
+  TARGET_SCORE,
+  computeAiShot,
+  createBoule,
+  createCochonnet,
+  distance,
+  launch,
+  mulberry32,
+  placeCochonnet,
+  scoreRound,
+  simulateThrow,
+  stepWorld,
+  type Boule,
+} from "./physics";
+
+describe("physique de la petanque", () => {
+  it("lance la boule dans la direction demandee et la fait s arreter", () => {
+    const boule = createBoule("blue-1", "blue");
+    const launched = launch(boule, { x: 0, y: -1 }, 0.6);
+    expect(launched.moving).toBe(true);
+    expect(launched.vy).toBeLessThan(0);
+    expect(launched.vx).toBeCloseTo(0, 5);
+    let world = [createCochonnet(500, 200), launched];
+    let steps = 0;
+    while (steps < 2000) {
+      const res = stepWorld(world, 1 / 120);
+      world = res.boules;
+      if (!res.moving) break;
+      steps += 1;
+    }
+    expect(steps).toBeLessThan(2000);
+    expect(world[1].moving).toBe(false);
+    expect(world[1].y).toBeGreaterThan(COURT.minY);
+    expect(world[1].y).toBeLessThan(launched.y);
+  });
+
+  it("un lancer fort depasse un lancer faible", () => {
+    const low = simulateThrow([createCochonnet(500, 100)], createBoule("b1", "blue"), { x: 0, y: -1 }, 0.3);
+    const high = simulateThrow([createCochonnet(500, 100)], createBoule("b2", "blue"), { x: 0, y: -1 }, 0.9);
+    expect(high[1].y).toBeLessThan(low[1].y);
+  });
+
+  it("peut pousser le cochonnet et rester dans le terrain", () => {
+    const boules: Boule[] = [createCochonnet(500, 300), createBoule("blue-1", "blue", { x: 500, y: 380 })];
+    const world = simulateThrow(boules, createBoule("red-1", "red", { x: 500, y: 548 }), { x: 0, y: -1 }, 0.62);
+    const cochonnet = world.find((b) => b.kind === "cochonnet")!;
+    expect(cochonnet.y).toBeLessThan(300);
+    for (const b of world) {
+      expect(b.x).toBeGreaterThanOrEqual(COURT.minX);
+      expect(b.x).toBeLessThanOrEqual(COURT.maxX);
+      expect(b.y).toBeGreaterThanOrEqual(COURT.minY);
+      expect(b.y).toBeLessThanOrEqual(COURT.maxY);
+    }
+  });
+
+  it("compte les points selon la boule la plus proche", () => {
+    const co = createCochonnet(500, 300);
+    const boules: Boule[] = [
+      co,
+      createBoule("blue-1", "blue", { x: 500, y: 280 }),
+      createBoule("blue-2", "blue", { x: 520, y: 300 }),
+      createBoule("red-1", "red", { x: 500, y: 340 }),
+      createBoule("red-2", "red", { x: 500, y: 200 }),
+    ];
+    expect(scoreRound(boules)).toEqual({ blue: 2, red: 0, closest: "blue" });
+    const redOnly: Boule[] = [co, createBoule("red-1", "red", { x: 500, y: 320 }), createBoule("red-2", "red", { x: 500, y: 330 })];
+    expect(scoreRound(redOnly)).toEqual({ blue: 0, red: 2, closest: "red" });
+  });
+
+  it("determine un cochonnet reproductible et un tir d IA stable", () => {
+    expect(placeCochonnet(42)).toEqual(placeCochonnet(42));
+    const spot = placeCochonnet(42);
+    expect(spot.x).toBeGreaterThanOrEqual(240);
+    expect(spot.x).toBeLessThanOrEqual(760);
+    expect(spot.y).toBeGreaterThanOrEqual(200);
+    expect(spot.y).toBeLessThanOrEqual(390);
+    const a = computeAiShot(COURT.launch, spot, 7);
+    const b = computeAiShot(COURT.launch, spot, 7);
+    expect(a).toEqual(b);
+    expect(a.power).toBeGreaterThan(0.1);
+    expect(a.power).toBeLessThanOrEqual(0.96);
+    expect(distance({ x: 0, y: 0 }, { x: 3, y: 4 })).toBe(5);
+  });
+
+  it("garde les regles de manche et de score cible", () => {
+    expect(BOULES_PER_TEAM).toBe(3);
+    expect(TARGET_SCORE).toBe(13);
+    const rng = mulberry32(1);
+    const values = [rng(), rng(), rng()];
+    expect(values.every((v) => v >= 0 && v < 1)).toBe(true);
+  });
+});

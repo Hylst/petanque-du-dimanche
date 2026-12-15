@@ -1,0 +1,96 @@
+import { expect, test } from "@playwright/test";
+
+async function trackErrors(page: import("@playwright/test").Page) {
+  const errors: string[] = [];
+  const external: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("request", (request) => {
+    const url = request.url();
+    if (/^https?:/i.test(url) && !url.startsWith("http://127.0.0.1:4174/")) external.push(url);
+  });
+  return { errors, external };
+}
+
+async function dragThrow(page: import("@playwright/test").Page, dx: number, dy: number) {
+  const canvas = page.locator("canvas");
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("canvas absent");
+  const startX = box.x + box.width * 0.5;
+  const startY = box.y + box.height * 0.82;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + dx, startY + dy, { steps: 10 });
+  await page.mouse.up();
+}
+
+test("menu, credits et partie solo au glisser", async ({ page }) => {
+  const tracker = await trackErrors(page);
+  await page.goto("./");
+  await expect(page.getByRole("heading", { name: "La Pétanque du Dimanche" })).toBeVisible();
+  await expect(page.getByText("Geoffroy Streit (Hylst)")).toBeVisible();
+  await expect(page.getByText("Graphismes générés par IA")).toBeVisible();
+  await page.getByRole("button", { name: "Partie solo" }).click();
+  await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer");
+  await dragThrow(page, 20, -120);
+  await expect(page.getByTestId("turn-status")).toContainText("Marcel", { timeout: 10_000 });
+  await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer", { timeout: 12_000 });
+  await page.getByRole("button", { name: "Couper le son" }).click();
+  await expect(page.getByRole("button", { name: "Activer le son" })).toBeVisible();
+  await page.getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByRole("button", { name: "Deux joueurs" })).toBeVisible();
+  expect(tracker.errors).toEqual([]);
+  expect(tracker.external).toEqual([]);
+});
+
+test("deux joueurs en local alternent au glisser", async ({ page }) => {
+  const tracker = await trackErrors(page);
+  await page.goto("./");
+  await page.getByRole("button", { name: "Deux joueurs" }).click();
+  await expect(page.getByTestId("turn-status")).toContainText("Joueur 1");
+  await dragThrow(page, 0, -130);
+  await expect(page.getByTestId("turn-status")).toContainText("Joueur 2", { timeout: 10_000 });
+  await dragThrow(page, 25, -110);
+  await expect(page.getByTestId("turn-status")).toContainText("Joueur 1", { timeout: 10_000 });
+  expect(tracker.errors).toEqual([]);
+  expect(tracker.external).toEqual([]);
+});
+
+test("mobile 320 x 568 : pas de debordement horizontal", async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL,
+    viewport: { width: 320, height: 568 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  const tracker = await trackErrors(page);
+  await page.goto("./");
+  const menu = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+  expect(menu.scroll).toBeLessThanOrEqual(menu.inner + 1);
+  await page.getByRole("button", { name: "Partie solo" }).tap();
+  const game = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+  expect(game.scroll).toBeLessThanOrEqual(game.inner + 1);
+  const box = await page.locator("canvas").boundingBox();
+  expect(box).not.toBeNull();
+  if (box) {
+    const x = box.x + box.width * 0.5;
+    const y = box.y + box.height * 0.82;
+    const client = await context.newCDPSession(page);
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1, radiusX: 2, radiusY: 2, force: 1 }] });
+    for (let i = 1; i <= 6; i += 1) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: x + 8 * i, y: y - 18 * i, id: 1, radiusX: 2, radiusY: 2, force: 1 }],
+      });
+    }
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(page.getByTestId("turn-status")).toContainText("Marcel", { timeout: 10_000 });
+  }
+  expect(tracker.errors).toEqual([]);
+  expect(tracker.external).toEqual([]);
+  await context.close();
+});
