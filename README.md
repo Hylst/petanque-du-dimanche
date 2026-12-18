@@ -35,7 +35,8 @@ modale de règles explique le comptage et l'effet du vent, et le bilan de manche
 affiche la distance au cochonnet de chaque équipe en centimètres. Pendant la
 partie, la distance du dernier lancer s'affiche sous le statut, le vent se
 voit aussi sur le terrain, en rafales et feuilles poussées, et un anneau
-pointillé entoure la boule en tête dès que tout est immobile. En solo, le HUD
+pointillé entoure la boule en tête dès que tout est immobile. Le bilan de manche
+annonce qui commence la suivante. En solo, le HUD
 rappelle le niveau de Marcel. Les rebonds sur les bords du terrain ont un son
 mat dédié, et les bilans de manche et de fin de partie gardent le focus au
 clavier.

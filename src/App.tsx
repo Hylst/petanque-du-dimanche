@@ -374,6 +374,7 @@ export default function App() {
     (team: Team, direction: Vec, power: number) => {
       const g = gameRef.current;
       if (!g || busyRef.current || screenRef.current !== "playing" || g.turn !== team) return;
+      if (g.boulesLeft[team] <= 0) return;
       busyRef.current = true;
       setAnimating(true);
       const existing = g.boules.filter((b) => b.kind === team).length;
@@ -667,6 +668,7 @@ export default function App() {
   const wind = windForRound(game.round, game.seed);
   const windStrength = Math.hypot(wind.x, wind.y);
   const distances = screen === "roundEnd" ? roundDistances(game.boules) : null;
+  const nextStarter: Team = (game.round + 1) % 2 === 1 ? "blue" : "red";
 
   return (
     <main className="pt-app pt-game">
@@ -783,6 +785,9 @@ export default function App() {
                 {distances.red !== null ? `${distances.red} cm` : "aucune boule"}
               </p>
             )}
+            <p className="pt-overlay-closest" data-testid="next-starter">
+              Manche suivante : {teamName(nextStarter, game.mode)} commence.
+            </p>
             <button type="button" className="pt-btn primary" onClick={nextRound} autoFocus>
               Manche suivante
             </button>

@@ -81,12 +81,15 @@ function normalizeMatch(raw: unknown): SavedMatch | null {
   if (!boules.some((boule) => boule.kind === "cochonnet")) return null;
   const scores = data.scores && typeof data.scores === "object" ? (data.scores as Record<string, unknown>) : {};
   const left = data.boulesLeft && typeof data.boulesLeft === "object" ? (data.boulesLeft as Record<string, unknown>) : {};
+  const boulesLeft = { blue: Math.min(3, count(left.blue)), red: Math.min(3, count(left.red)) };
+  // Une manche sans boule restante est deja terminee : elle ne doit pas bloquer la reprise.
+  if (boulesLeft.blue + boulesLeft.red === 0) return null;
   return {
     mode,
     round: Math.max(1, count(data.round)),
     scores: { blue: count(scores.blue, 99), red: count(scores.red, 99) },
     turn: data.turn === "red" ? "red" : "blue",
-    boulesLeft: { blue: Math.min(3, count(left.blue)), red: Math.min(3, count(left.red)) },
+    boulesLeft,
     boules,
     seed: count(data.seed, 2_000_000_000) || 20261215,
   };

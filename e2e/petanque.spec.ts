@@ -225,6 +225,7 @@ test("bilan de manche : distances au cochonnet affichees", async ({ page }) => {
   await expect(distances).toContainText("Distance au cochonnet");
   await expect(distances).toContainText("Joueur 1");
   await expect(distances).toContainText("cm");
+  await expect(page.getByTestId("next-starter")).toHaveText("Manche suivante : Joueur 2 commence.");
 });
 
 test("mobile 320 x 568 : pas de debordement horizontal", async ({ browser }) => {

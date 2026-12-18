@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.6.0 - 2026-12-18
+
+- Le bilan de manche annonce qui commence la manche suivante.
+- Une sauvegarde de manche sans boule restante est refusée à la reprise, et un lancer impossible est bloqué.
+
 ## 2.5.0 - 2026-12-18
 
 - Les bilans de manche et de fin de partie gardent le focus au clavier.

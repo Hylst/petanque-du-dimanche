@@ -66,6 +66,7 @@ describe("sauvegarde de La Petanque du Dimanche", () => {
     expect(normalizeSave({ version: 1, match: { mode: "x", boules } }).match).toBeNull();
     expect(normalizeSave({ version: 1, match: { mode: "solo", boules: [] } }).match).toBeNull();
     expect(normalizeSave({ version: 1 }).match).toBeNull();
+    expect(normalizeSave({ version: 2, match: { ...match, boulesLeft: { blue: 0, red: 0 } } }).match).toBeNull();
   });
 
   it("persiste et survit a un stockage qui leve", () => {

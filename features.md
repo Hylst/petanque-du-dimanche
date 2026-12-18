@@ -55,6 +55,11 @@
 - [x] Son de rebond sur les bords du terrain
 - [x] Défaites affichées au menu et texte d'accueil aligné sur les niveaux de Marcel
 
+## Version 2.6.0
+
+- [x] Annonce du prochain démarreur sur le bilan de manche
+- [x] Sauvegarde de manche terminée refusée à la reprise et garde sur les lancers
+
 ## Pistes
 
 - [ ] Terrain provençal avec variantes de météo
