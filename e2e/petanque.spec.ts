@@ -32,11 +32,16 @@ test("menu, credits et partie solo au glisser", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "La Pétanque du Dimanche" })).toBeVisible();
   await expect(page.getByText("Geoffroy Streit (Hylst)")).toBeVisible();
   await expect(page.getByText("Graphismes générés par IA")).toBeVisible();
+  await expect(page.getByTestId("game-version")).toHaveText(/^Version \d+\.\d+\.\d+$/);
+  const menuArt = page.locator(".pt-menu-art");
+  await expect
+    .poll(() => menuArt.evaluate((element) => (element as HTMLImageElement).complete && (element as HTMLImageElement).naturalWidth > 0))
+    .toBe(true);
   await page.getByRole("button", { name: "Partie solo" }).click();
   await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer");
   await dragThrow(page, 20, -120);
   await expect(page.getByTestId("turn-status")).toContainText("Marcel", { timeout: 10_000 });
-  await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer", { timeout: 12_000 });
+  await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer", { timeout: 30_000 });
   await page.getByRole("button", { name: "Couper le son" }).click();
   await expect(page.getByRole("button", { name: "Activer le son" })).toBeVisible();
   await page.getByRole("button", { name: "Menu" }).click();
@@ -53,9 +58,56 @@ test("deux joueurs en local alternent au glisser", async ({ page }) => {
   await dragThrow(page, 0, -130);
   await expect(page.getByTestId("turn-status")).toContainText("Joueur 2", { timeout: 10_000 });
   await dragThrow(page, 25, -110);
-  await expect(page.getByTestId("turn-status")).toContainText("Joueur 1", { timeout: 10_000 });
+  await expect(page.locator(".pt-badge-text")).toContainText("Joueur 1 2/3");
+  await expect(page.locator(".pt-badge-text")).toContainText("Joueur 2 2/3");
+  await expect(page.getByTestId("turn-status")).toContainText(/Joueur [12]/);
   expect(tracker.errors).toEqual([]);
   expect(tracker.external).toEqual([]);
+});
+
+test("jauge de puissance pendant la visee", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Partie solo" }).click();
+  const canvas = page.locator("canvas");
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("canvas absent");
+  const x = box.x + box.width * 0.5;
+  const y = box.y + box.height * 0.82;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 30, y - 140, { steps: 10 });
+  const power = Number(await page.locator(".pt-power").getAttribute("data-power"));
+  expect(power).toBeGreaterThan(0);
+  await expect(page.getByTestId("turn-status")).toContainText("Puissance");
+  await page.mouse.up();
+});
+
+test("clavier : fleches pour viser puis Espace pour lancer", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Partie solo" }).click();
+  const terrain = page.locator(".petanque-canvas-wrap");
+  await terrain.focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByTestId("turn-status")).toContainText("Puissance");
+  expect(Number(await page.locator(".pt-power").getAttribute("data-power"))).toBeGreaterThan(0);
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("turn-status")).toContainText("Boule lancée");
+});
+
+test("reprise : une partie en cours revient apres rechargement", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Partie solo" }).click();
+  await dragThrow(page, 10, -120);
+  await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer", { timeout: 30_000 });
+  await page.reload();
+  const resume = page.getByRole("button", { name: /Reprendre la partie/ });
+  await expect(resume).toBeVisible();
+  await expect(resume).toContainText("Manche 1");
+  await resume.click();
+  await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer");
+  await expect(page.locator(".pt-round")).toContainText("Manche 1");
 });
 
 test("mobile 320 x 568 : pas de debordement horizontal", async ({ browser }) => {

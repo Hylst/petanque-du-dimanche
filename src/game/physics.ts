@@ -233,3 +233,20 @@ export function computeAiShot(origin: Vec, target: Vec, seed: number): AiShot {
   const power = clamp((needed - 180) / 560 + (rng() - 0.5) * 0.07, 0.18, 0.96);
   return { direction: { x: Math.cos(angle), y: Math.sin(angle) }, power };
 }
+
+/** Ordre de jeu reel : l'equipe la plus eloignee du cochonnet rejoue tant qu'il lui reste des boules. */
+export function nextTeam(boules: Boule[], boulesLeft: Record<Team, number>, fallback: Team): Team {
+  if (boulesLeft.blue <= 0 && boulesLeft.red <= 0) return fallback;
+  if (boulesLeft.blue <= 0) return "red";
+  if (boulesLeft.red <= 0) return "blue";
+  const cochonnet = boules.find((b) => b.kind === "cochonnet");
+  if (!cochonnet) return fallback;
+  const best = (team: Team) => {
+    const list = boules.filter((b) => b.kind === team);
+    return list.length ? Math.min(...list.map((b) => distance(b, cochonnet))) : Infinity;
+  };
+  const blue = best("blue");
+  const red = best("red");
+  if (blue === red) return fallback;
+  return blue > red ? "blue" : "red";
+}

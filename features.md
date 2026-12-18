@@ -13,8 +13,16 @@
 - [x] Tests Vitest de physique et sauvegarde, tests Playwright
 - [x] Crédits visibles et mention des graphismes générés par IA
 
+## Version 2.0.0
+
+- [x] Ordre de jeu réel, l'équipe la plus loin du cochonnet rejoue
+- [x] Reprise de la partie en cours après rechargement
+- [x] Illustration de menu générée en local et terrain redessiné
+- [x] Roulement des boules et impacts dosés en Web Audio
+- [x] Jauge de puissance, pastilles de boules et visée au clavier
+- [x] Version affichée et animations coupées en mouvement réduit
+
 ## Pistes
 
-- [ ] Parties enregistrées en cours de route
 - [ ] Terrain provençal avec variantes de météo
 - [ ] Vérification sur appareils iOS et Android réels

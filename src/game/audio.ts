@@ -2,12 +2,17 @@
 export class PetanqueAudio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private rollSource: AudioBufferSourceNode | null = null;
+  private rollGain: GainNode | null = null;
   enabled = true;
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(enabled ? 0.5 : 0, this.ctx.currentTime, 0.03);
+    }
+    if (!enabled && this.rollGain && this.ctx) {
+      this.rollGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03);
     }
   }
 
@@ -75,9 +80,49 @@ export class PetanqueAudio {
     this.tone(180, 0.12, "sine", 0.05);
   }
 
-  clack() {
-    this.tone(720, 0.09, "square", 0.05);
-    this.noise(0.06, 0.07, 1800);
+  /** Roulement continu des boules : le gain suit l'intensite du mouvement. */
+  private ensureRoll(): GainNode | null {
+    const ctx = this.ensure();
+    if (!ctx || !this.master) return null;
+    if (this.rollGain) return this.rollGain;
+    const length = Math.floor(ctx.sampleRate * 1.5);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 480;
+    filter.Q.value = 0.7;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+    source.start();
+    this.rollSource = source;
+    this.rollGain = gain;
+    return gain;
+  }
+
+  setRoll(intensity: number) {
+    if (!this.enabled) return;
+    const gain = this.ensureRoll();
+    if (!gain || !this.ctx) return;
+    const level = Math.min(1, Math.max(0, intensity));
+    gain.gain.setTargetAtTime(level * 0.055, this.ctx.currentTime, 0.05);
+  }
+
+  stopRoll() {
+    if (this.rollGain && this.ctx) this.rollGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.06);
+  }
+
+  clack(strength = 0.5) {
+    const s = Math.min(1, Math.max(0, strength));
+    this.tone(600 + s * 340, 0.07 + s * 0.05, "square", 0.03 + s * 0.03);
+    this.noise(0.05 + s * 0.04, 0.05 + s * 0.05, 1600 + s * 1200);
   }
 
   score() {
@@ -95,6 +140,13 @@ export class PetanqueAudio {
   }
 
   dispose() {
+    try {
+      this.rollSource?.stop();
+    } catch {
+      /* deja arrete */
+    }
+    this.rollSource = null;
+    this.rollGain = null;
     try {
       void this.ctx?.close();
     } catch {

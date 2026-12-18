@@ -26,7 +26,7 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: "npm run preview -- --host 127.0.0.1 --port 4174 --strictPort",
+        command: "node e2e/serve.mjs",
         url: localURL,
         reuseExistingServer: false,
         timeout: 30_000,

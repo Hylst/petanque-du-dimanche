@@ -10,6 +10,7 @@ import {
   createBoule,
   createCochonnet,
   launch,
+  nextTeam,
   placeCochonnet,
   scoreRound,
   stepWorld,
@@ -24,7 +25,9 @@ import {
   recordOutcome,
   recordRound,
   type SaveData,
+  type SavedMatch,
 } from "./game/save";
+import { GAME_VERSION } from "./game/version";
 import "./game.css";
 
 type Mode = "solo" | "local";
@@ -70,6 +73,18 @@ function teamName(team: Team, mode: Mode, short = false): string {
   return short ? "Rouge" : mode === "solo" ? "Marcel" : "Joueur 2";
 }
 
+function matchSnapshot(game: GameState): SavedMatch {
+  return {
+    mode: game.mode,
+    round: game.round,
+    scores: { ...game.scores },
+    turn: game.turn,
+    boulesLeft: { ...game.boulesLeft },
+    boules: game.boules.map((boule) => ({ ...boule })),
+    seed: game.seed,
+  };
+}
+
 export default function App() {
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const saveRef = useRef(save);
@@ -79,6 +94,7 @@ export default function App() {
   const gameRef = useRef<GameState | null>(null);
   const [aim, setAim] = useState<AimPreview | null>(null);
   const aimRef = useRef<AimPreview | null>(null);
+  const keyAimRef = useRef<AimPreview | null>(null);
   const dragRef = useRef<{ start: Vec; current: Vec } | null>(null);
   const [animating, setAnimating] = useState(false);
   const busyRef = useRef(false);
@@ -94,6 +110,13 @@ export default function App() {
     setSave(clean);
     persistSave(clean);
   }, []);
+
+  const persistMatch = useCallback(
+    (next: GameState | null) => {
+      applySave({ ...saveRef.current, match: next ? matchSnapshot(next) : null });
+    },
+    [applySave],
+  );
 
   const setScreenBoth = useCallback((next: Screen) => {
     screenRef.current = next;
@@ -127,15 +150,43 @@ export default function App() {
   const goMenu = () => {
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
+    audioRef.current?.stopRoll();
     busyRef.current = false;
     setAnimating(false);
     dragRef.current = null;
     aimRef.current = null;
+    keyAimRef.current = null;
     setAim(null);
     pushGame(null);
     setStatus("");
     setScreenBoth("menu");
     audioRef.current?.click();
+  };
+
+  const resumeMatch = () => {
+    const saved = saveRef.current.match;
+    if (!saved) return;
+    audioRef.current?.click();
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    busyRef.current = false;
+    setAnimating(false);
+    dragRef.current = null;
+    aimRef.current = null;
+    keyAimRef.current = null;
+    setAim(null);
+    const resumed: GameState = { ...saved, roundPoints: null, winner: null };
+    pushGame(resumed);
+    setScreenBoth("playing");
+    setStatus(
+      resumed.turn === "blue"
+        ? resumed.mode === "solo"
+          ? "À vous de lancer : glissez vers le haut"
+          : "Joueur 1, à vous de lancer"
+        : resumed.mode === "solo"
+          ? "Marcel prépare son tir..."
+          : "Joueur 2, à vous de lancer",
+    );
   };
 
   const startMatch = (mode: Mode) => {
@@ -146,9 +197,11 @@ export default function App() {
     setAnimating(false);
     dragRef.current = null;
     aimRef.current = null;
+    keyAimRef.current = null;
     setAim(null);
     const first = makeRound(mode, 1, { blue: 0, red: 0 });
     pushGame(first);
+    persistMatch(first);
     setScreenBoth("playing");
     setStatus(mode === "solo" ? "À vous de lancer : glissez vers le haut" : "Joueur 1, à vous de lancer");
   };
@@ -159,6 +212,7 @@ export default function App() {
     audioRef.current?.click();
     const next = makeRound(g.mode, g.round + 1, g.scores);
     pushGame(next);
+    persistMatch(next);
     setScreenBoth("playing");
     setStatus(next.turn === "blue" ? "À vous de lancer : glissez vers le haut" : g.mode === "solo" ? "Marcel prépare son tir..." : "Joueur 2, à vous de lancer");
   };
@@ -180,22 +234,23 @@ export default function App() {
         if (winner) {
           if (g.mode === "solo") nextSave = recordOutcome(nextSave, winner === "blue" ? "win" : "loss");
           else nextSave = recordOutcome(nextSave, "local");
-          applySave(nextSave);
+          applySave({ ...nextSave, match: null });
           setStatus("");
           setScreenBoth("gameEnd");
           if (g.mode === "solo" && winner === "red") audioRef.current?.lose();
           else audioRef.current?.win();
         } else {
-          applySave(nextSave);
+          applySave({ ...nextSave, match: null });
           audioRef.current?.score();
           setStatus("Manche terminée");
           setScreenBoth("roundEnd");
         }
         return;
       }
-      const nextTurn: Team = team === "blue" ? "red" : "blue";
+      const nextTurn: Team = nextTeam(world, g.boulesLeft, team === "blue" ? "red" : "blue");
       const next: GameState = { ...g, turn: nextTurn, boules: world };
       pushGame(next);
+      persistMatch(next);
       setStatus(
         nextTurn === "blue"
           ? g.mode === "solo"
@@ -206,7 +261,7 @@ export default function App() {
             : "Joueur 2, à vous de lancer",
       );
     },
-    [applySave, pushGame, setScreenBoth],
+    [applySave, persistMatch, pushGame, setScreenBoth],
   );
 
   const performThrow = useCallback(
@@ -224,6 +279,7 @@ export default function App() {
       pushGame(updated);
       dragRef.current = null;
       aimRef.current = null;
+      keyAimRef.current = null;
       setAim(null);
       setStatus(team === "blue" ? "Boule lancée..." : `${teamName("red", g.mode)} lance...`);
       audioRef.current?.throwBoule();
@@ -237,9 +293,11 @@ export default function App() {
         last = now;
         const result = stepWorld(world, dt);
         world = result.boules;
+        const topSpeed = world.reduce((max, b) => Math.max(max, Math.hypot(b.vx, b.vy)), 0);
+        audioRef.current?.setRoll(topSpeed / 740);
         if (result.collided && now - lastClack > 110) {
           lastClack = now;
-          audioRef.current?.clack();
+          audioRef.current?.clack(topSpeed / 740);
         }
         const current = gameRef.current;
         if (!current) return;
@@ -249,6 +307,7 @@ export default function App() {
           rafRef.current = requestAnimationFrame(tick);
         } else {
           rafRef.current = null;
+          audioRef.current?.stopRoll();
           finishThrow(team, world);
         }
       };
@@ -269,7 +328,7 @@ export default function App() {
       performThrow("red", shot.direction, shot.power);
     }, 650);
     return () => clearTimeout(timer);
-  }, [screen, game?.mode, game?.turn, game?.round, performThrow]);
+  }, [screen, game?.mode, game?.turn, game?.round, game?.boules.length, performThrow]);
 
   const humanCanThrow = screen === "playing" && !animating && !!game && (game.mode === "local" || game.turn === "blue");
 
@@ -277,6 +336,7 @@ export default function App() {
     if (!humanCanThrow) return;
     dragRef.current = { start: point, current: point };
     aimRef.current = null;
+    keyAimRef.current = null;
     setAim(null);
   };
 
@@ -314,9 +374,44 @@ export default function App() {
   const handleAimCancel = () => {
     dragRef.current = null;
     aimRef.current = null;
+    keyAimRef.current = null;
     setAim(null);
     const g = gameRef.current;
     if (g) setStatus(g.mode === "solo" ? "À vous de lancer : glissez vers le haut" : `${teamName(g.turn, g.mode)}, à vous de lancer`);
+  };
+
+  const handleKeyAim = (command: "left" | "right" | "up" | "down" | "throw" | "cancel") => {
+    const g = gameRef.current;
+    if (!g || !humanCanThrow) return;
+    if (command === "cancel") {
+      keyAimRef.current = null;
+      setAim(null);
+      setStatus(g.mode === "solo" ? "À vous de lancer : glissez vers le haut" : `${teamName(g.turn, g.mode)}, à vous de lancer`);
+      return;
+    }
+    if (command === "throw") {
+      const current = keyAimRef.current;
+      if (!current) {
+        handleQuickThrow();
+        return;
+      }
+      performThrow(g.turn, current.direction, current.power);
+      return;
+    }
+    const base = keyAimRef.current ?? { direction: { x: 0, y: -1 }, power: 0.5 };
+    let { x, y } = base.direction;
+    let power = base.power;
+    if (command === "left" || command === "right") {
+      const angle = Math.atan2(y, x) + (command === "left" ? -0.08 : 0.08);
+      x = Math.cos(angle);
+      y = Math.sin(angle);
+    } else {
+      power = clamp(power + (command === "up" ? 0.06 : -0.06), 0.12, 1);
+    }
+    const next: AimPreview = { direction: { x, y }, power };
+    keyAimRef.current = next;
+    setAim(next);
+    setStatus(`Puissance ${Math.round(power * 100)} % : Espace pour lancer`);
   };
 
   const handleQuickThrow = () => {
@@ -339,17 +434,34 @@ export default function App() {
           <h1>La Pétanque du Dimanche</h1>
           <p className="pt-tagline">Le cochonnet a la flemme, les boules font le reste.</p>
         </header>
+        <img
+          className="pt-menu-art"
+          src={`${import.meta.env.BASE_URL}images/menu-petanque.webp`}
+          alt=""
+          width={768}
+          height={384}
+        />
         <p className="pt-intro">
           Un carré de terre battue, trois boules par équipe et un adversaire qui vise le cochonnet sans
           trembler. Glissez vers le haut pour lancer, marquez un point par boule plus proche que la
           meilleure adverse, et filez jusqu'à 13.
         </p>
         <div className="pt-actions">
-          <button type="button" className="pt-btn primary" onClick={() => startMatch("solo")}>
+          {save.match && (
+            <button type="button" className="pt-btn primary pt-resume" onClick={resumeMatch}>
+              Reprendre la partie
+              <small>
+                Manche {save.match.round}, {save.match.scores.blue} à {save.match.scores.red}
+              </small>
+            </button>
+          )}
+          <button type="button" className={`pt-btn pt-mode ${save.match ? "" : "primary"}`} onClick={() => startMatch("solo")}>
             Partie solo
+            <small>Contre Marcel, qui vise le cochonnet sans trembler.</small>
           </button>
-          <button type="button" className="pt-btn" onClick={() => startMatch("local")}>
+          <button type="button" className="pt-btn pt-mode" onClick={() => startMatch("local")}>
             Deux joueurs
+            <small>À tour de rôle sur le même écran, mauvaise foi comprise.</small>
           </button>
         </div>
         <section className="pt-menu-meta" aria-label="Statistiques et options">
@@ -365,6 +477,9 @@ export default function App() {
         <footer className="pt-credit">
           Créé par Geoffroy Streit (Hylst), avec l'aide d'une IA. Graphismes générés par IA.
         </footer>
+        <p className="pt-version" data-testid="game-version">
+          Version {GAME_VERSION}
+        </p>
       </main>
     );
   }
@@ -407,11 +522,31 @@ export default function App() {
           onAimMove={handleAimMove}
           onAimEnd={handleAimEnd}
           onAimCancel={handleAimCancel}
-          onQuickThrow={handleQuickThrow}
+          onKeyAim={handleKeyAim}
         />
+        <div className="pt-power" data-power={aim ? Math.round(aim.power * 100) : 0} aria-hidden>
+          <span
+            style={{
+              width: `${aim ? Math.round(aim.power * 100) : 0}%`,
+              background: aim ? `hsl(${120 - aim.power * 100}, 78%, 52%)` : "transparent",
+            }}
+          />
+        </div>
         <div className="pt-board-badges" aria-hidden>
           <span className="pt-dot blue" />
-          <span>Boules en main : {blueName} {game.boulesLeft.blue}/3, {redName} {game.boulesLeft.red}/3</span>
+          <span className="pt-boules-dots blue">
+            {[0, 1, 2].map((i) => (
+              <i key={i} className={i < game.boulesLeft.blue ? "on" : ""} />
+            ))}
+          </span>
+          <span className="pt-badge-text">
+            {blueName} {game.boulesLeft.blue}/3 · {redName} {game.boulesLeft.red}/3
+          </span>
+          <span className="pt-boules-dots red">
+            {[0, 1, 2].map((i) => (
+              <i key={i} className={i < game.boulesLeft.red ? "on" : ""} />
+            ))}
+          </span>
           <span className="pt-dot red" />
         </div>
       </div>
@@ -420,8 +555,8 @@ export default function App() {
         {status}
       </p>
       <p className="pt-hint">
-        Glissez sur le terrain dans la direction du lancer, puis relâchez. Au clavier, Espace tente un tir
-        assisté vers le cochonnet.
+        Glissez sur le terrain dans la direction du lancer, puis relâchez. Au clavier, les flèches visent, Espace
+        lance ; Espace seul tente un tir assisté vers le cochonnet.
       </p>
 
       {screen === "roundEnd" && game.roundPoints && (

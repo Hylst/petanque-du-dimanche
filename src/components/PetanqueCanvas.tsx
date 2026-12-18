@@ -15,7 +15,7 @@ interface Props {
   onAimMove: (point: Vec) => void;
   onAimEnd: (point: Vec) => void;
   onAimCancel: () => void;
-  onQuickThrow: () => void;
+  onKeyAim: (command: "left" | "right" | "up" | "down" | "throw" | "cancel") => void;
 }
 
 const pebbles = (() => {
@@ -27,6 +27,32 @@ const pebbles = (() => {
     a: 0.08 + rng() * 0.13,
   }));
 })();
+
+const earthPatches = (() => {
+  const rng = mulberry32(777);
+  return Array.from({ length: 20 }, () => ({
+    x: 60 + rng() * 880,
+    y: 50 + rng() * 510,
+    rx: 24 + rng() * 70,
+    ry: 10 + rng() * 30,
+    rot: rng() * Math.PI,
+    light: rng() > 0.5,
+    a: 0.02 + rng() * 0.035,
+  }));
+})();
+
+function drawGrassTuft(ctx: CanvasRenderingContext2D, x: number, y: number, rng: () => number) {
+  ctx.strokeStyle = `rgba(88, 116, 52, ${0.3 + rng() * 0.2})`;
+  ctx.lineWidth = 1.2;
+  for (let blade = 0; blade < 5; blade += 1) {
+    const lean = (rng() - 0.5) * 6;
+    const height = 3 + rng() * 5;
+    ctx.beginPath();
+    ctx.moveTo(x + blade * 1.4, y);
+    ctx.quadraticCurveTo(x + blade * 1.4 + lean * 0.4, y - height * 0.6, x + blade * 1.4 + lean, y - height);
+    ctx.stroke();
+  }
+}
 
 function drawBoule(ctx: CanvasRenderingContext2D, boule: Boule) {
   const r = radiusOf(boule.kind);
@@ -49,6 +75,14 @@ function drawBoule(ctx: CanvasRenderingContext2D, boule: Boule) {
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = "#5e3914";
     ctx.stroke();
+    // veines du bois
+    ctx.strokeStyle = "rgba(94, 57, 20, 0.35)";
+    ctx.lineWidth = 0.9;
+    for (const offset of [-0.28, 0.02, 0.3]) {
+      ctx.beginPath();
+      ctx.arc(0, offset * r, r * 0.82, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    }
     ctx.beginPath();
     ctx.arc(-r * 0.3, -r * 0.32, r * 0.22, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(255,255,255,0.55)";
@@ -66,16 +100,29 @@ function drawBoule(ctx: CanvasRenderingContext2D, boule: Boule) {
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = boule.kind === "blue" ? "#0b2a4f" : "#4a100d";
     ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(-r * 0.34, -r * 0.36, r * 0.22, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,255,255,0.5)";
-    ctx.fill();
-    // gravure discrete
+    // gravures concentriques
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.16)";
+    ctx.lineWidth = 1;
+    for (const ring of [0.42, 0.66]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r * ring, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.beginPath();
     ctx.arc(0, 0, r * 0.58, 0.3, Math.PI * 1.25);
     ctx.strokeStyle = "rgba(0,0,0,0.28)";
     ctx.lineWidth = 1.1;
     ctx.stroke();
+    // marque du fabriquant
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.font = `${Math.round(r * 0.5)}px Georgia, serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("H", r * 0.18, r * 0.22);
+    ctx.beginPath();
+    ctx.arc(-r * 0.34, -r * 0.36, r * 0.22, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -104,6 +151,19 @@ function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPrevi
   ctx.strokeStyle = "rgba(85, 47, 18, 0.55)";
   ctx.stroke();
 
+  // marbrures de la terre battue
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(24, 20, W - 48, H - 40, 14);
+  ctx.clip();
+  for (const patch of earthPatches) {
+    ctx.beginPath();
+    ctx.ellipse(patch.x, patch.y, patch.rx, patch.ry, patch.rot, 0, Math.PI * 2);
+    ctx.fillStyle = patch.light ? `rgba(255, 238, 196, ${patch.a})` : `rgba(120, 74, 32, ${patch.a})`;
+    ctx.fill();
+  }
+  ctx.restore();
+
   // ombre d'un platane sur le cote
   ctx.save();
   ctx.globalAlpha = 0.12;
@@ -125,6 +185,19 @@ function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPrevi
     ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(92, 58, 28, ${p.a})`;
     ctx.fill();
+  }
+
+  // touffes d'herbe sechee aux coins
+  const tuftRng = mulberry32(4242);
+  for (const [x, y] of [
+    [48, 52],
+    [930, 56],
+    [60, 548],
+    [918, 540],
+    [488, 34],
+    [500, 570],
+  ] as const) {
+    drawGrassTuft(ctx, x, y, tuftRng);
   }
 
   // ligne de lancer et cercle de depart
@@ -150,18 +223,30 @@ function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPrevi
     const endX = COURT.launch.x + aim.direction.x * len;
     const endY = COURT.launch.y + aim.direction.y * len;
     ctx.save();
-    ctx.strokeStyle = "rgba(255, 250, 232, 0.85)";
-    ctx.lineWidth = 4;
-    ctx.setLineDash([12, 9]);
+    // ligne pointillee
+    const steps = 16;
+    for (let step = 1; step <= steps; step += 1) {
+      const t = step / steps;
+      ctx.beginPath();
+      ctx.arc(COURT.launch.x + (endX - COURT.launch.x) * t, COURT.launch.y + (endY - COURT.launch.y) * t, 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 250, 232, ${0.2 + 0.65 * t})`;
+      ctx.fill();
+    }
+    // cible fantome
+    ctx.setLineDash([5, 5]);
     ctx.beginPath();
-    ctx.moveTo(COURT.launch.x, COURT.launch.y);
-    ctx.lineTo(endX, endY);
+    ctx.arc(endX, endY, COURT.bouleRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255, 244, 214, ${0.5 + aim.power * 0.45})`;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
     ctx.setLineDash([]);
+    // jauge autour du cercle de lancer
+    const hue = 120 - aim.power * 100;
     ctx.beginPath();
-    ctx.arc(endX, endY, 16 + aim.power * 8, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(255, 244, 214, ${0.55 + aim.power * 0.4})`;
-    ctx.lineWidth = 3;
+    ctx.arc(COURT.launch.x, COURT.launch.y, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * aim.power);
+    ctx.strokeStyle = `hsla(${hue}, 78%, 52%, 0.92)`;
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
     ctx.stroke();
     ctx.restore();
   }
@@ -169,7 +254,7 @@ function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPrevi
   for (const b of boules) drawBoule(ctx, b);
 }
 
-export function PetanqueCanvas({ boules, aim, disabled, onAimStart, onAimMove, onAimEnd, onAimCancel, onQuickThrow }: Props) {
+export function PetanqueCanvas({ boules, aim, disabled, onAimStart, onAimMove, onAimEnd, onAimCancel, onKeyAim }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointerRef = useRef<number | null>(null);
 
@@ -223,9 +308,19 @@ export function PetanqueCanvas({ boules, aim, disabled, onAimStart, onAimMove, o
 
   const handleKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (disabled) return;
-    if (event.code === "Space" || event.code === "Enter") {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
-      onQuickThrow();
+      onKeyAim(event.key === "ArrowLeft" ? "left" : event.key === "ArrowRight" ? "right" : event.key === "ArrowUp" ? "up" : "down");
+      return;
+    }
+    if (event.key === " " || event.key === "Enter" || event.code === "Space") {
+      event.preventDefault();
+      onKeyAim("throw");
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onKeyAim("cancel");
     }
   };
 
@@ -235,7 +330,7 @@ export function PetanqueCanvas({ boules, aim, disabled, onAimStart, onAimMove, o
       tabIndex={0}
       onKeyDown={handleKey}
       role="application"
-      aria-label="Terrain de petanque. Glissez vers le haut pour viser et lancer, ou appuyez sur Espace pour un tir assiste."
+      aria-label="Terrain de petanque. Glissez vers le haut pour viser et lancer. Au clavier, fleches pour viser, Espace pour lancer."
     >
       <canvas
         ref={canvasRef}

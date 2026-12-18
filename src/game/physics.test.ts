@@ -9,6 +9,7 @@ import {
   distance,
   launch,
   mulberry32,
+  nextTeam,
   placeCochonnet,
   scoreRound,
   simulateThrow,
@@ -91,5 +92,18 @@ describe("physique de la petanque", () => {
     const rng = mulberry32(1);
     const values = [rng(), rng(), rng()];
     expect(values.every((v) => v >= 0 && v < 1)).toBe(true);
+  });
+
+  it("donne la main a l equipe la plus eloignee du cochonnet", () => {
+    const cochonnet = createCochonnet(500, 300);
+    const blueNear = createBoule("b1", "blue", { x: 480, y: 300 });
+    const redFar = createBoule("r1", "red", { x: 600, y: 300 });
+    const redNear = createBoule("r2", "red", { x: 510, y: 300 });
+    expect(nextTeam([cochonnet, blueNear, redFar], { blue: 2, red: 3 }, "blue")).toBe("red");
+    expect(nextTeam([cochonnet, blueNear, redNear], { blue: 2, red: 2 }, "red")).toBe("blue");
+    expect(nextTeam([cochonnet, blueNear, redFar], { blue: 0, red: 2 }, "blue")).toBe("red");
+    expect(nextTeam([cochonnet, blueNear, redFar], { blue: 2, red: 0 }, "red")).toBe("blue");
+    expect(nextTeam([cochonnet], { blue: 1, red: 1 }, "red")).toBe("red");
+    expect(nextTeam([cochonnet, redFar], { blue: 1, red: 1 }, "blue")).toBe("blue");
   });
 });

@@ -71,6 +71,16 @@ button {
   max-width: 720px;
 }
 
+.pt-menu-art {
+  position: relative;
+  width: min(440px, 92%);
+  height: 132px;
+  object-fit: cover;
+  border-radius: 16px;
+  border: 2px solid rgba(66, 35, 14, 0.28);
+  box-shadow: 0 8px 22px rgba(66, 35, 14, 0.22);
+}
+
 .pt-kicker {
   margin: 0 0 4px;
   font-size: 12px;
@@ -465,4 +475,82 @@ button {
   .pt-hint {
     display: none;
   }
+}
+
+/* ---------- refonte 2.0.0 : modes, jauge, boules en main ---------- */
+.pt-btn small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  opacity: 0.82;
+}
+
+.pt-mode,
+.pt-resume {
+  min-width: 212px;
+  max-width: 270px;
+  padding: 12px 16px;
+  text-align: left;
+}
+
+.pt-power {
+  width: min(560px, 92%);
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(59, 36, 18, 0.18);
+  border: 1px solid rgba(59, 36, 18, 0.2);
+  overflow: hidden;
+}
+
+.pt-power span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.08s linear;
+}
+
+.pt-boules-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.pt-boules-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(59, 36, 18, 0.45);
+  background: transparent;
+}
+
+.pt-boules-dots.blue i.on {
+  background: #2f80c9;
+  border-color: #0b2a4f;
+}
+
+.pt-boules-dots.red i.on {
+  background: #c94b3c;
+  border-color: #4a100d;
+}
+
+.pt-badge-text {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-app,
+  .pt-app *,
+  .pt-app *::before,
+  .pt-app *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.pt-version {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(59, 36, 18, 0.75);
 }

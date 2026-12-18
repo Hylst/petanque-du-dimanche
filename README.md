@@ -14,14 +14,16 @@ boule adverse. Premier à 13 points.
 
 - **Partie solo** : vous contre Marcel, qui tire tout seul.
 - **Deux joueurs** : à tour de rôle sur le même écran.
-- **Clavier** : Espace ou Entrée tente un tir assisté vers le cochonnet.
+- **Clavier** : les flèches visent (gauche/droite pour l'angle, haut/bas pour la
+  puissance), Espace lance. Espace seul, sans visée, tente un tir assisté vers
+  le cochonnet.
 
 ## Sauvegarde
 
-Les statistiques (parties gagnées, manches jouées, record de manche) et le
-réglage du son sont conservés localement dans une sauvegarde versionnée
-tolérante aux données abîmées. Une partie en cours n'est pas conservée si
-la page est rechargée.
+Les statistiques (parties gagnées, manches jouées, record de manche), le
+réglage du son et la manche en cours sont conservés localement dans une
+sauvegarde versionnée tolérante aux données abîmées. Après un rechargement,
+le menu propose de reprendre la partie là où elle s'était arrêtée.
 
 ## Commandes
 

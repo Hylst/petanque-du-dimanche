@@ -1,3 +1,5 @@
+import { COURT, clamp, type Boule, type BouleKind, type Team } from "./physics";
+
 export const SAVE_KEY = "petanque-du-dimanche-v1";
 
 export interface SaveStats {
@@ -7,10 +9,24 @@ export interface SaveStats {
   bestRound: number;
 }
 
+export type MatchMode = "solo" | "local";
+
+/** Une manche en cours, gardee pour reprendre apres rechargement. */
+export interface SavedMatch {
+  mode: MatchMode;
+  round: number;
+  scores: { blue: number; red: number };
+  turn: Team;
+  boulesLeft: { blue: number; red: number };
+  boules: Boule[];
+  seed: number;
+}
+
 export interface SaveData {
   version: 1;
   soundEnabled: boolean;
   stats: SaveStats;
+  match: SavedMatch | null;
 }
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
@@ -20,11 +36,58 @@ export function defaultSave(): SaveData {
     version: 1,
     soundEnabled: true,
     stats: { wins: 0, losses: 0, rounds: 0, bestRound: 0 },
+    match: null,
   };
 }
 
 function count(value: unknown, max = 1_000_000): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.min(max, Math.floor(value)) : 0;
+}
+
+function isBouleKind(value: unknown): value is BouleKind {
+  return value === "blue" || value === "red" || value === "cochonnet";
+}
+
+function normalizeBoules(raw: unknown): Boule[] {
+  if (!Array.isArray(raw)) return [];
+  const boules: Boule[] = [];
+  for (const item of raw.slice(0, 8)) {
+    if (!item || typeof item !== "object") continue;
+    const data = item as Record<string, unknown>;
+    if (!isBouleKind(data.kind)) continue;
+    if (typeof data.x !== "number" || !Number.isFinite(data.x)) continue;
+    if (typeof data.y !== "number" || !Number.isFinite(data.y)) continue;
+    boules.push({
+      id: typeof data.id === "string" && data.id ? data.id.slice(0, 24) : `${data.kind}-${boules.length}`,
+      kind: data.kind,
+      x: clamp(data.x, COURT.minX, COURT.maxX),
+      y: clamp(data.y, COURT.minY, COURT.maxY),
+      vx: 0,
+      vy: 0,
+      moving: false,
+    });
+  }
+  return boules;
+}
+
+function normalizeMatch(raw: unknown): SavedMatch | null {
+  if (!raw || typeof raw !== "object") return null;
+  const data = raw as Record<string, unknown>;
+  const mode = data.mode === "solo" || data.mode === "local" ? data.mode : null;
+  if (!mode) return null;
+  const boules = normalizeBoules(data.boules);
+  if (!boules.some((boule) => boule.kind === "cochonnet")) return null;
+  const scores = data.scores && typeof data.scores === "object" ? (data.scores as Record<string, unknown>) : {};
+  const left = data.boulesLeft && typeof data.boulesLeft === "object" ? (data.boulesLeft as Record<string, unknown>) : {};
+  return {
+    mode,
+    round: Math.max(1, count(data.round)),
+    scores: { blue: count(scores.blue, 99), red: count(scores.red, 99) },
+    turn: data.turn === "red" ? "red" : "blue",
+    boulesLeft: { blue: Math.min(3, count(left.blue)), red: Math.min(3, count(left.red)) },
+    boules,
+    seed: count(data.seed, 2_000_000_000) || 20261215,
+  };
 }
 
 export function normalizeSave(raw: unknown): SaveData {
@@ -41,6 +104,7 @@ export function normalizeSave(raw: unknown): SaveData {
       rounds: count(stats.rounds),
       bestRound: count(stats.bestRound, 13),
     },
+    match: normalizeMatch(data.match),
   };
 }
 
