@@ -37,6 +37,18 @@
 - [x] Distances au cochonnet affichées au bilan de manche
 - [x] Sauvegarde version 2 avec migration depuis la version 1
 
+## Version 2.3.0
+
+- [x] Mesure en centimètres du dernier lancer au cochonnet
+- [x] Vent dessiné sur le terrain (rafales et feuilles)
+- [x] Modale des règles avec piège de focus et retour au bouton
+- [x] Niveaux de Marcel rappelés dans les règles et la fiche about
+
+## Version 2.4.0
+
+- [x] Anneau sur la boule en tête quand les boules sont immobiles
+- [x] Niveau de Marcel affiché dans le HUD en solo
+
 ## Pistes
 
 - [ ] Terrain provençal avec variantes de météo

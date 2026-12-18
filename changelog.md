@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.0 - 2026-12-18
+
+- Anneau pointillé autour de la boule en tête, la plus proche du cochonnet, dès que tout s'arrête.
+- Niveau de Marcel affiché dans le HUD pendant une partie solo.
+
 ## 2.3.0 - 2026-12-18
 
 - Mesure du dernier lancer affichée sous le statut, en centimètres du cochonnet.

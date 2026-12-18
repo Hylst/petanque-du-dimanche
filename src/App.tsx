@@ -641,6 +641,11 @@ export default function App() {
         <div className="pt-round">
           <span>Manche {game.round}</span>
           <small>Premier à {TARGET_SCORE}</small>
+          {game.mode === "solo" && (
+            <small className="pt-marcel-level" data-testid="marcel-level">
+              Marcel : {SKILL_LABELS[save.skill]}
+            </small>
+          )}
           <span className="pt-wind" data-testid="wind">
             <i aria-hidden style={{ transform: `rotate(${Math.atan2(wind.y, wind.x)}rad)` }}>
               →

@@ -33,8 +33,10 @@ En solo, Marcel joue à trois niveaux : Tranquille, Habituel et Terrible. Le
 choix est mémorisé avec le son, les statistiques et la partie en cours. Une
 modale de règles explique le comptage et l'effet du vent, et le bilan de manche
 affiche la distance au cochonnet de chaque équipe en centimètres. Pendant la
-partie, la distance du dernier lancer s'affiche sous le statut et le vent se
-voit aussi sur le terrain, en rafales et feuilles poussées.
+partie, la distance du dernier lancer s'affiche sous le statut, le vent se
+voit aussi sur le terrain, en rafales et feuilles poussées, et un anneau
+pointillé entoure la boule en tête dès que tout est immobile. En solo, le HUD
+rappelle le niveau de Marcel.
 
 ## Commandes
 

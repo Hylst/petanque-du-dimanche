@@ -676,3 +676,13 @@ button {
   font-weight: 700;
   font-size: 14px;
 }
+
+.pt-marcel-level {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(153, 58, 38, 0.16);
+  color: #5b2413;
+  font-weight: 700;
+}

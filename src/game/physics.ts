@@ -276,6 +276,19 @@ export function roundDistances(boules: Boule[]): { blue: number | null; red: num
   return { blue: nearest("blue"), red: nearest("red") };
 }
 
+/** Boule de couleur la plus proche du cochonnet (celle qui mene), ou null s'il n'y en a pas. */
+export function leadingBouleId(boules: Boule[]): string | null {
+  const cochonnet = boules.find((b) => b.kind === "cochonnet");
+  if (!cochonnet) return null;
+  let best: { id: string; dist: number } | null = null;
+  for (const b of boules) {
+    if (b.kind !== "blue" && b.kind !== "red") continue;
+    const dist = distance(b, cochonnet);
+    if (!best || dist < best.dist) best = { id: b.id, dist };
+  }
+  return best?.id ?? null;
+}
+
 /** Distance en centimetres d'une boule identifiee au cochonnet, ou null si l'un manque. */
 export function bouleDistanceCm(boules: Boule[], bouleId: string): number | null {
   const cochonnet = boules.find((b) => b.kind === "cochonnet");

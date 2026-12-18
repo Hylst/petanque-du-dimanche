@@ -178,6 +178,11 @@ test("Marcel : le niveau choisi est memorise", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("button", { name: "Terrible" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: /Partie solo/ })).toContainText("ne rate presque jamais");
+  await page.getByRole("button", { name: /Partie solo/ }).click();
+  await expect(page.getByTestId("marcel-level")).toContainText("Marcel : Terrible");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Deux joueurs" }).click();
+  await expect(page.getByTestId("marcel-level")).toHaveCount(0);
 });
 
 test("bilan de manche : distances au cochonnet affichees", async ({ page }) => {

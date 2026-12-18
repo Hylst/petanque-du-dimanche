@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { PointerEvent as ReactPointerEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
-import { COURT, mulberry32, radiusOf, type Boule, type Vec } from "../game/physics";
+import { COURT, leadingBouleId, mulberry32, radiusOf, type Boule, type Vec } from "../game/physics";
 
 export interface AimPreview {
   direction: Vec;
@@ -318,6 +318,22 @@ function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPrevi
   }
 
   for (const b of boules) drawBoule(ctx, b);
+
+  // anneau discrete autour de la boule en tete quand tout est immobile
+  if (!boules.some((b) => b.moving)) {
+    const leaderId = leadingBouleId(boules);
+    const leader = leaderId ? boules.find((b) => b.id === leaderId) : null;
+    if (leader) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(leader.x, leader.y, radiusOf(leader.kind) + 4.5, 0, Math.PI * 2);
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = "rgba(255, 250, 232, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 }
 
 export function PetanqueCanvas({ boules, aim, wind, disabled, onAimStart, onAimMove, onAimEnd, onAimCancel, onKeyAim }: Props) {

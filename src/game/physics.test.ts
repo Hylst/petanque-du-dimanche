@@ -9,6 +9,7 @@ import {
   createCochonnet,
   distance,
   launch,
+  leadingBouleId,
   mulberry32,
   nextTeam,
   placeCochonnet,
@@ -157,6 +158,20 @@ describe("physique de la petanque", () => {
     ];
     expect(roundDistances(boules)).toEqual({ blue: 20, red: 60 });
     expect(roundDistances([co])).toEqual({ blue: null, red: null });
+  });
+
+  it("design la boule en tete, la plus proche du cochonnet", () => {
+    const co = createCochonnet(500, 300);
+    expect(leadingBouleId([co])).toBeNull();
+    expect(leadingBouleId([createBoule("b1", "blue", { x: 300, y: 300 })])).toBeNull();
+    const boules = [
+      co,
+      createBoule("b1", "blue", { x: 480, y: 300 }),
+      createBoule("b2", "blue", { x: 460, y: 300 }),
+      createBoule("r1", "red", { x: 490, y: 300 }),
+    ];
+    expect(leadingBouleId(boules)).toBe("r1");
+    expect(leadingBouleId([...boules].reverse())).toBe("r1");
   });
 
   it("mesure la distance du dernier lancer au cochonnet", () => {
