@@ -327,3 +327,18 @@ export function windForRound(round: number, seed: number): Vec {
   const strength = 8 + rng() * 22;
   return { x: Math.cos(angle) * strength, y: Math.sin(angle) * strength };
 }
+
+export type Weather = "soleil" | "voile" | "mistral";
+
+export const WEATHER_LABELS: Record<Weather, string> = {
+  soleil: "Soleil",
+  voile: "Ciel voilé",
+  mistral: "Mistral",
+};
+
+/** Meteo de la manche : mistral si le vent souffle fort, sinon alternance soleil et ciel voile. */
+export function weatherForRound(round: number, seed: number): Weather {
+  const wind = windForRound(round, seed);
+  if (Math.hypot(wind.x, wind.y) >= 22) return "mistral";
+  return round % 2 === 1 ? "soleil" : "voile";
+}

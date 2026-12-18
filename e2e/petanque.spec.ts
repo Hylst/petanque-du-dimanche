@@ -296,6 +296,36 @@ test("bilan par niveau de Marcel : une defaite en Tranquille s inscrit au menu",
   expect(tracker.external).toEqual([]);
 });
 
+test("meteo : mistral sur la manche 2, soleil sur la manche 1", async ({ page }) => {
+  const tracker = await trackErrors(page);
+  await page.goto("./");
+  await page.evaluate(() => {
+    localStorage.setItem("petanque-du-dimanche-v1", JSON.stringify({
+      version: 2,
+      soundEnabled: false,
+      skill: "normal",
+      stats: { wins: 0, losses: 0, rounds: 0, bestRound: 0 },
+      match: {
+        mode: "solo",
+        round: 2,
+        scores: { blue: 0, red: 0 },
+        turn: "blue",
+        boulesLeft: { blue: 3, red: 3 },
+        seed: 20261215,
+        boules: [{ id: "cochonnet", kind: "cochonnet", x: 500, y: 300, vx: 0, vy: 0, moving: false }],
+      },
+    }));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /Reprendre la partie/ }).click();
+  await expect(page.getByTestId("weather")).toHaveText("Mistral");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Partie solo" }).click();
+  await expect(page.getByTestId("weather")).toHaveText("Soleil");
+  expect(tracker.errors).toEqual([]);
+  expect(tracker.external).toEqual([]);
+});
+
 test("mobile 320 x 568 : pas de debordement horizontal", async ({ browser }) => {
   const context = await browser.newContext({
     baseURL: test.info().project.use.baseURL,

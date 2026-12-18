@@ -591,6 +591,37 @@ button {
   line-height: 1;
 }
 
+.pt-weather {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #5a3417;
+  background: rgba(255, 236, 200, 0.72);
+  border: 1px solid rgba(107, 67, 32, 0.28);
+}
+
+.pt-weather[data-weather="soleil"] {
+  color: #7a4b05;
+  background: rgba(255, 224, 138, 0.78);
+  border-color: rgba(154, 102, 14, 0.35);
+}
+
+.pt-weather[data-weather="voile"] {
+  color: #3d4f66;
+  background: rgba(214, 226, 241, 0.78);
+  border-color: rgba(61, 79, 102, 0.32);
+}
+
+.pt-weather[data-weather="mistral"] {
+  color: #6b2d16;
+  background: rgba(255, 204, 160, 0.78);
+  border-color: rgba(145, 64, 32, 0.32);
+}
+
 .pt-thinking {
   display: inline-block;
   width: 7px;

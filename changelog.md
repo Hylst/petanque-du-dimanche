@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.8.0 - 2026-12-18
+
+- Météo de manche : soleil, ciel voilé ou mistral selon le vent, affichée dans le HUD et représentée sur le terrain (lumière dorée, passages nuageux ou poussière soulevée).
+- Le mistral accompagne les manches où le vent dépasse le seuil de 22, sinon le ciel alterne soleil et voile.
+- Test unitaire de `weatherForRound` et des libellés, test E2E sur la manche 2 (mistral) et la manche 1 (soleil).
+
 ## 2.7.0 - 2026-12-18
 
 - Bilan par niveau de Marcel : le menu affiche les victoires et défaites en solo contre Tranquille, Habituel et Terrible, le niveau sélectionné en évidence.

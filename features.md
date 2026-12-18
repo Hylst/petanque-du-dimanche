@@ -69,7 +69,11 @@
 - [x] Bilan des victoires et défaites par niveau de Marcel affiché au menu
 - [x] Compteurs par niveau conservés dans la sauvegarde locale
 
+## Version 2.8.0
+
+- [x] Météo de manche (soleil, ciel voilé, mistral) affichée dans le HUD
+- [x] Ambiance météo dessinée sur le terrain (lumière, nuages, poussière)
+
 ## Pistes
 
-- [ ] Terrain provençal avec variantes de météo
 - [ ] Vérification sur appareils iOS et Android réels

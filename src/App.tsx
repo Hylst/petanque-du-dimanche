@@ -17,6 +17,8 @@ import {
   roundDistances,
   scoreRound,
   stepWorld,
+  WEATHER_LABELS,
+  weatherForRound,
   windForRound,
   type AiSkill,
   type Boule,
@@ -653,7 +655,7 @@ export default function App() {
                 <li>Chaque équipe lance trois boules. Le cochonnet est posé au hasard au début de la manche.</li>
                 <li>Une boule plus proche que la meilleure adverse rapporte un point. L'équipe la plus éloignée rejoue jusqu'à épuiser ses boules.</li>
                 <li>La première équipe à 13 points gagne la partie.</li>
-                <li>Le vent de la manche dévie les boules : la flèche du HUD et les rafales sur le terrain indiquent sa direction.</li>
+                <li>Le vent de la manche dévie les boules : la flèche du HUD et les rafales sur le terrain indiquent sa direction. La météo change à chaque manche : soleil, ciel voilé ou mistral.</li>
                 <li>Glissez sur le terrain vers le haut pour lancer, ou utilisez les flèches du clavier et Espace.</li>
                 <li>En solo, choisissez le niveau de Marcel au menu : Tranquille, Habituel ou Terrible.</li>
               </ul>
@@ -678,6 +680,7 @@ export default function App() {
   const redName = teamName("red", game.mode);
   const wind = windForRound(game.round, game.seed);
   const windStrength = Math.hypot(wind.x, wind.y);
+  const weather = weatherForRound(game.round, game.seed);
   const distances = screen === "roundEnd" ? roundDistances(game.boules) : null;
   const nextStarter: Team = (game.round + 1) % 2 === 1 ? "blue" : "red";
 
@@ -702,6 +705,9 @@ export default function App() {
             </i>
             {windStrength < 14 ? "Brise" : windStrength < 22 ? "Petit vent" : "Vent"}
           </span>
+          <span className="pt-weather" data-testid="weather" data-weather={weather}>
+            {WEATHER_LABELS[weather]}
+          </span>
         </div>
         <div className={`pt-team red ${game.turn === "red" ? "active" : ""}`}>
           <b>{game.scores.red}</b>
@@ -725,6 +731,7 @@ export default function App() {
           boules={game.boules}
           aim={aim}
           wind={wind}
+          weather={weather}
           disabled={!humanCanThrow}
           onAimStart={handleAimStart}
           onAimMove={handleAimMove}

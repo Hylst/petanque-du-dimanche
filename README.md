@@ -19,6 +19,8 @@ boule adverse. Premier à 13 points.
   le cochonnet.
 
 Le vent de la manche est affiché dans le HUD : il dévie légèrement les boules.
+La météo suit le vent : soleil, ciel voilé ou mistral, avec son ambiance sur le
+terrain.
 
 ## Sauvegarde
 

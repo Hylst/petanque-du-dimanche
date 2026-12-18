@@ -17,6 +17,8 @@ import {
   scoreRound,
   simulateThrow,
   stepWorld,
+  WEATHER_LABELS,
+  weatherForRound,
   windForRound,
   type AiSkill,
   type Boule,
@@ -199,5 +201,21 @@ describe("physique de la petanque", () => {
     expect(stepWorld([cochonnet, incoming], 1 / 60).woodHit).toBe(true);
     const resting = { ...createBoule("b2", "blue", { x: 200, y: 200 }) };
     expect(stepWorld([cochonnet, resting], 1 / 60).woodHit).toBe(false);
+  });
+
+  it("determine la meteo de la manche : mistral si vent fort, sinon alternance soleil et voile", () => {
+    for (let round = 1; round <= 12; round += 1) {
+      const wind = windForRound(round, 20261215);
+      const strength = Math.hypot(wind.x, wind.y);
+      const weather = weatherForRound(round, 20261215);
+      expect(weather).toBe(strength >= 22 ? "mistral" : round % 2 === 1 ? "soleil" : "voile");
+    }
+    expect(weatherForRound(1, 20261215)).toBe("soleil");
+    expect(weatherForRound(2, 20261215)).toBe("mistral");
+    expect(weatherForRound(4, 20261215)).toBe("voile");
+    expect(Object.keys(WEATHER_LABELS)).toEqual(["soleil", "voile", "mistral"]);
+    expect(WEATHER_LABELS.soleil).toBe("Soleil");
+    expect(WEATHER_LABELS.mistral).toBe("Mistral");
+    expect(WEATHER_LABELS.voile).toBe("Ciel voilé");
   });
 });

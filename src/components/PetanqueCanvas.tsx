@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { PointerEvent as ReactPointerEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
-import { COURT, leadingBouleId, mulberry32, radiusOf, type Boule, type Vec } from "../game/physics";
+import { COURT, leadingBouleId, mulberry32, radiusOf, type Boule, type Vec, type Weather } from "../game/physics";
 
 export interface AimPreview {
   direction: Vec;
@@ -11,6 +11,7 @@ interface Props {
   boules: Boule[];
   aim: AimPreview | null;
   wind: Vec;
+  weather: Weather;
   disabled: boolean;
   onAimStart: (point: Vec) => void;
   onAimMove: (point: Vec) => void;
@@ -191,7 +192,75 @@ function drawWind(ctx: CanvasRenderingContext2D, wind: Vec) {
   }
 }
 
-function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPreview | null, wind: Vec) {
+function drawWeather(ctx: CanvasRenderingContext2D, weather: Weather) {
+  const W = COURT.width;
+  const H = COURT.height;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(24, 20, W - 48, H - 40, 14);
+  ctx.clip();
+  if (weather === "soleil") {
+    // lumiere chaude et reflets dorees
+    const glow = ctx.createRadialGradient(W * 0.24, H * 0.16, 40, W * 0.24, H * 0.16, W * 0.7);
+    glow.addColorStop(0, "rgba(255, 228, 150, 0.20)");
+    glow.addColorStop(0.55, "rgba(255, 210, 120, 0.06)");
+    glow.addColorStop(1, "rgba(255, 210, 120, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(255, 240, 190, 0.12)";
+    ctx.lineWidth = 14;
+    for (const [x, tilt] of [
+      [180, -80],
+      [360, -80],
+      [560, -80],
+      [740, -80],
+    ] as const) {
+      ctx.beginPath();
+      ctx.moveTo(x, -20);
+      ctx.lineTo(x + tilt, H * 0.55);
+      ctx.stroke();
+    }
+  } else if (weather === "voile") {
+    // passages nuageux : grandes ombres douces et voile gris-bleu
+    ctx.fillStyle = "rgba(120, 142, 168, 0.10)";
+    ctx.fillRect(0, 0, W, H);
+    for (const [x, y, rx, ry] of [
+      [230, 170, 210, 90],
+      [650, 400, 260, 110],
+      [780, 140, 170, 70],
+    ] as const) {
+      const cloud = ctx.createRadialGradient(x, y, 10, x, y, rx);
+      cloud.addColorStop(0, "rgba(66, 86, 112, 0.18)");
+      cloud.addColorStop(0.65, "rgba(66, 86, 112, 0.09)");
+      cloud.addColorStop(1, "rgba(66, 86, 112, 0)");
+      ctx.fillStyle = cloud;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // mistral : rafales plus marquees et poussiere soulevee
+    const haze = ctx.createLinearGradient(0, 0, W, H);
+    haze.addColorStop(0, "rgba(214, 176, 115, 0.10)");
+    haze.addColorStop(0.5, "rgba(214, 176, 115, 0.03)");
+    haze.addColorStop(1, "rgba(120, 82, 42, 0.09)");
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, 0, W, H);
+    const rng = mulberry32(991);
+    ctx.fillStyle = "rgba(255, 236, 198, 0.16)";
+    for (let i = 0; i < 26; i += 1) {
+      const x = 60 + rng() * 880;
+      const y = 60 + rng() * 500;
+      const len = 26 + rng() * 54;
+      ctx.beginPath();
+      ctx.ellipse(x, y, len, 1.6, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPreview | null, wind: Vec, weather: Weather) {
   const W = COURT.width;
   const H = COURT.height;
   ctx.clearRect(0, 0, W, H);
@@ -281,6 +350,7 @@ function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPrevi
   ctx.lineWidth = 3;
   ctx.stroke();
 
+  drawWeather(ctx, weather);
   drawWind(ctx, wind);
 
   // visee en cours
@@ -336,7 +406,7 @@ function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPrevi
   }
 }
 
-export function PetanqueCanvas({ boules, aim, wind, disabled, onAimStart, onAimMove, onAimEnd, onAimCancel, onKeyAim }: Props) {
+export function PetanqueCanvas({ boules, aim, wind, weather, disabled, onAimStart, onAimMove, onAimEnd, onAimCancel, onKeyAim }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointerRef = useRef<number | null>(null);
 
@@ -345,8 +415,8 @@ export function PetanqueCanvas({ boules, aim, wind, disabled, onAimStart, onAimM
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    drawCourt(ctx, boules, aim, wind);
-  }, [boules, aim, wind]);
+    drawCourt(ctx, boules, aim, wind, weather);
+  }, [boules, aim, wind, weather]);
 
   const toWorld = (event: ReactPointerEvent<HTMLCanvasElement>): Vec => {
     const canvas = canvasRef.current!;
