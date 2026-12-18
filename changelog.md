@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0 - 2026-12-18
+
+- Mesure du dernier lancer affichée sous le statut, en centimètres du cochonnet.
+- Vent de la manche dessiné sur le terrain (rafales et feuilles poussées).
+- Modale des règles : piège de tabulation, focus rendu au bouton, fermeture par clic sur le fond, niveau de Marcel rappelé.
+- Documentation de about à jour sur les trois niveaux de Marcel.
+
 ## 2.2.0 - 2026-12-18
 
 - Trois niveaux de Marcel : Tranquille, Habituel et Terrible, choisis au menu et mémorisés dans la sauvegarde.

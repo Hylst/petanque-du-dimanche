@@ -10,6 +10,7 @@ export interface AimPreview {
 interface Props {
   boules: Boule[];
   aim: AimPreview | null;
+  wind: Vec;
   disabled: boolean;
   onAimStart: (point: Vec) => void;
   onAimMove: (point: Vec) => void;
@@ -145,7 +146,52 @@ function drawBoule(ctx: CanvasRenderingContext2D, boule: Boule) {
   ctx.restore();
 }
 
-function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPreview | null) {
+function drawWind(ctx: CanvasRenderingContext2D, wind: Vec) {
+  const strength = Math.hypot(wind.x, wind.y);
+  if (strength < 0.5) return;
+  const angle = Math.atan2(wind.y, wind.x);
+  const power = Math.min(1, strength / 30);
+  ctx.save();
+  ctx.translate(COURT.width / 2, COURT.height / 2);
+  ctx.rotate(angle);
+  ctx.strokeStyle = `rgba(255, 250, 232, ${0.16 + power * 0.2})`;
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = "round";
+  const len = 34 + power * 44;
+  for (const [offsetY, offsetX, curve] of [
+    [-26, -30, 5],
+    [4, -8, -6],
+    [28, 22, 4],
+  ] as const) {
+    ctx.beginPath();
+    ctx.moveTo(offsetX, offsetY);
+    ctx.quadraticCurveTo(offsetX + len * 0.5, offsetY + curve, offsetX + len, offsetY);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(offsetX + len - 7, offsetY - 4);
+    ctx.lineTo(offsetX + len, offsetY);
+    ctx.lineTo(offsetX + len - 7, offsetY + 4);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // quelques feuilles poussees par le vent
+  const leafCount = 3 + Math.round(power * 3);
+  ctx.fillStyle = `rgba(196, 148, 66, ${0.28 + power * 0.22})`;
+  for (let i = 0; i < leafCount; i += 1) {
+    const t = (i + 0.5) / leafCount;
+    const x = ((t * 860 + 70 + Math.cos(angle) * 90) % 880) + 60;
+    const y = ((t * 430 + 90 - Math.sin(angle) * 90) % 440) + 70;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle + (i % 2 === 0 ? 0.5 : -0.4));
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 5, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPreview | null, wind: Vec) {
   const W = COURT.width;
   const H = COURT.height;
   ctx.clearRect(0, 0, W, H);
@@ -235,6 +281,8 @@ function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPrevi
   ctx.lineWidth = 3;
   ctx.stroke();
 
+  drawWind(ctx, wind);
+
   // visee en cours
   if (aim) {
     const len = 70 + aim.power * 250;
@@ -272,7 +320,7 @@ function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPrevi
   for (const b of boules) drawBoule(ctx, b);
 }
 
-export function PetanqueCanvas({ boules, aim, disabled, onAimStart, onAimMove, onAimEnd, onAimCancel, onKeyAim }: Props) {
+export function PetanqueCanvas({ boules, aim, wind, disabled, onAimStart, onAimMove, onAimEnd, onAimCancel, onKeyAim }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointerRef = useRef<number | null>(null);
 
@@ -281,8 +329,8 @@ export function PetanqueCanvas({ boules, aim, disabled, onAimStart, onAimMove, o
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    drawCourt(ctx, boules, aim);
-  }, [boules, aim]);
+    drawCourt(ctx, boules, aim, wind);
+  }, [boules, aim, wind]);
 
   const toWorld = (event: ReactPointerEvent<HTMLCanvasElement>): Vec => {
     const canvas = canvasRef.current!;

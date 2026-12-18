@@ -665,3 +665,14 @@ button {
   font-weight: 700;
   color: var(--pt-ink);
 }
+
+.pt-measure {
+  margin: 4px auto 0;
+  max-width: 560px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 246, 226, 0.72);
+  color: #43230e;
+  font-weight: 700;
+  font-size: 14px;
+}

@@ -3,6 +3,7 @@ import {
   BOULES_PER_TEAM,
   COURT,
   TARGET_SCORE,
+  bouleDistanceCm,
   computeAiShot,
   createBoule,
   createCochonnet,
@@ -156,6 +157,15 @@ describe("physique de la petanque", () => {
     ];
     expect(roundDistances(boules)).toEqual({ blue: 20, red: 60 });
     expect(roundDistances([co])).toEqual({ blue: null, red: null });
+  });
+
+  it("mesure la distance du dernier lancer au cochonnet", () => {
+    const co = createCochonnet(500, 300);
+    const boules = [co, createBoule("b1", "blue", { x: 485, y: 300 }), createBoule("r1", "red", { x: 560, y: 320 })];
+    expect(bouleDistanceCm(boules, "b1")).toBe(30);
+    expect(bouleDistanceCm(boules, "r1")).toBe(126);
+    expect(bouleDistanceCm(boules, "absente")).toBeNull();
+    expect(bouleDistanceCm([createBoule("b2", "blue", { x: 500, y: 300 })], "b2")).toBeNull();
   });
 
   it("signale un choc sur le cochonnet", () => {

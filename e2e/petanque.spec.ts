@@ -113,16 +113,58 @@ test("reprise : une partie en cours revient apres rechargement", async ({ page }
 
 test("regles du jeu : modale accessible et fermeture par Echap", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Règles du jeu" }).click();
+  const rulesBtn = page.getByRole("button", { name: "Règles du jeu" });
+  await rulesBtn.click();
   const dialog = page.getByRole("dialog", { name: "Règles du jeu" });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("13 points");
   await expect(dialog).toContainText("vent de la manche");
+  await expect(dialog).toContainText("Tranquille, Habituel ou Terrible");
+  const okBtn = page.getByRole("button", { name: "J'ai compris" });
+  await expect(okBtn).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(okBtn).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(okBtn).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await page.getByRole("button", { name: "Règles du jeu" }).click();
-  await page.getByRole("button", { name: "J'ai compris" }).click();
+  await expect(rulesBtn).toBeFocused();
+  await rulesBtn.click();
+  await okBtn.click();
   await expect(dialog).toBeHidden();
+  await expect(rulesBtn).toBeFocused();
+  await rulesBtn.click();
+  await dialog.click({ position: { x: 6, y: 6 } });
+  await expect(dialog).toBeHidden();
+});
+
+test("mesure du dernier lancer : distance au cochonnet affichee", async ({ page }) => {
+  await page.goto("./");
+  await page.evaluate(() => {
+    localStorage.setItem("petanque-du-dimanche-v1", JSON.stringify({
+      version: 2,
+      soundEnabled: false,
+      skill: "normal",
+      stats: { wins: 0, losses: 0, rounds: 0, bestRound: 0 },
+      match: {
+        mode: "local",
+        round: 1,
+        scores: { blue: 0, red: 0 },
+        turn: "blue",
+        boulesLeft: { blue: 3, red: 3 },
+        seed: 20261215,
+        boules: [{ id: "cochonnet", kind: "cochonnet", x: 500, y: 300, vx: 0, vy: 0, moving: false }],
+      },
+    }));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /Reprendre la partie/ }).click();
+  await expect(page.getByTestId("last-distance")).toHaveCount(0);
+  await dragThrow(page, 0, -110);
+  const measure = page.getByTestId("last-distance");
+  await expect(measure).toBeVisible({ timeout: 15_000 });
+  await expect(measure).toContainText("Dernier lancer : Boule de Joueur 1");
+  await expect(measure).toContainText(/\d+ cm du cochonnet/);
 });
 
 test("Marcel : le niveau choisi est memorise", async ({ page }) => {

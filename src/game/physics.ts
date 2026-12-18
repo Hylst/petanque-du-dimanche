@@ -276,6 +276,14 @@ export function roundDistances(boules: Boule[]): { blue: number | null; red: num
   return { blue: nearest("blue"), red: nearest("red") };
 }
 
+/** Distance en centimetres d'une boule identifiee au cochonnet, ou null si l'un manque. */
+export function bouleDistanceCm(boules: Boule[], bouleId: string): number | null {
+  const cochonnet = boules.find((b) => b.kind === "cochonnet");
+  const boule = boules.find((b) => b.id === bouleId);
+  if (!cochonnet || !boule) return null;
+  return Math.round(distance(boule, cochonnet) * CENTIMETERS_PER_UNIT);
+}
+
 /** Ordre de jeu reel : l'equipe la plus eloignee du cochonnet rejoue tant qu'il lui reste des boules. */
 export function nextTeam(boules: Boule[], boulesLeft: Record<Team, number>, fallback: Team): Team {
   if (boulesLeft.blue <= 0 && boulesLeft.red <= 0) return fallback;

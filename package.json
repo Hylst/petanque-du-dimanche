@@ -1,7 +1,7 @@
 {
   "name": "petanque-du-dimanche",
   "private": true,
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "La Petanque du Dimanche : jeu de boules physique au doigt, solo contre Marcel et deux joueurs en local.",
   "type": "module",
   "license": "AGPL-3.0-or-later",

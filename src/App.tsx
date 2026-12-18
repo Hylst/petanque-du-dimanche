@@ -6,6 +6,7 @@ import {
   BOULES_PER_TEAM,
   COURT,
   TARGET_SCORE,
+  bouleDistanceCm,
   clamp,
   computeAiShot,
   createBoule,
@@ -89,6 +90,11 @@ function teamName(team: Team, mode: Mode, short = false): string {
   return short ? "Rouge" : mode === "solo" ? "Marcel" : "Joueur 2";
 }
 
+function measureLabel(team: Team, mode: Mode): string {
+  if (mode === "solo") return team === "blue" ? "Votre boule" : "Boule de Marcel";
+  return team === "blue" ? "Boule de Joueur 1" : "Boule de Joueur 2";
+}
+
 function matchSnapshot(game: GameState): SavedMatch {
   return {
     mode: game.mode,
@@ -118,17 +124,49 @@ export default function App() {
   const audioRef = useRef<PetanqueAudio | null>(null);
   const [status, setStatus] = useState("");
   const [showRules, setShowRules] = useState(false);
+  const [lastMeasure, setLastMeasure] = useState<{ team: Team; cm: number } | null>(null);
+  const rulesDialogRef = useRef<HTMLDivElement | null>(null);
+  const rulesBtnRef = useRef<HTMLButtonElement | null>(null);
 
   if (!audioRef.current) audioRef.current = new PetanqueAudio();
+
+  const closeRules = useCallback(() => {
+    setShowRules(false);
+    rulesBtnRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     if (!showRules) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setShowRules(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRules();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusables = Array.from(
+        rulesDialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (!rulesDialogRef.current?.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showRules]);
+  }, [showRules, closeRules]);
 
   const applySave = useCallback((next: SaveData) => {
     const clean = normalizeSave(next);
@@ -190,6 +228,7 @@ export default function App() {
     setAim(null);
     pushGame(null);
     setStatus("");
+    setLastMeasure(null);
     setScreenBoth("menu");
     audioRef.current?.click();
   };
@@ -208,6 +247,7 @@ export default function App() {
     setAim(null);
     const resumed: GameState = { ...saved, roundPoints: null, winner: null };
     pushGame(resumed);
+    setLastMeasure(null);
     setScreenBoth("playing");
     setStatus(
       resumed.turn === "blue"
@@ -233,6 +273,7 @@ export default function App() {
     const first = makeRound(mode, 1, { blue: 0, red: 0 });
     pushGame(first);
     persistMatch(first);
+    setLastMeasure(null);
     setScreenBoth("playing");
     setStatus(mode === "solo" ? "À vous de lancer : glissez vers le haut" : "Joueur 1, à vous de lancer");
   };
@@ -244,17 +285,20 @@ export default function App() {
     const next = makeRound(g.mode, g.round + 1, g.scores);
     pushGame(next);
     persistMatch(next);
+    setLastMeasure(null);
     setScreenBoth("playing");
     setStatus(next.turn === "blue" ? "À vous de lancer : glissez vers le haut" : g.mode === "solo" ? "Marcel prépare son tir..." : "Joueur 2, à vous de lancer");
   };
 
   const finishThrow = useCallback(
-    (team: Team, world: Boule[]) => {
+    (team: Team, world: Boule[], thrownId: string) => {
       const g = gameRef.current;
       if (!g) return;
       busyRef.current = false;
       setAnimating(false);
       if (screenRef.current !== "playing") return;
+      const measured = bouleDistanceCm(world, thrownId);
+      if (measured !== null) setLastMeasure({ team, cm: measured });
       if (g.boulesLeft.blue === 0 && g.boulesLeft.red === 0) {
         const points = scoreRound(world);
         const scores: Scores = { blue: g.scores.blue + points.blue, red: g.scores.red + points.red };
@@ -341,7 +385,7 @@ export default function App() {
         } else {
           rafRef.current = null;
           audioRef.current?.stopRoll();
-          finishThrow(team, world);
+          finishThrow(team, world, launched.id);
         }
       };
       rafRef.current = requestAnimationFrame(tick);
@@ -527,7 +571,15 @@ export default function App() {
             <span>Record de manche : {save.stats.bestRound}</span>
           </div>
           <div className="pt-menu-tools">
-            <button type="button" className="pt-btn small" onClick={() => { audioRef.current?.click(); setShowRules(true); }}>
+            <button
+              type="button"
+              className="pt-btn small"
+              ref={rulesBtnRef}
+              onClick={() => {
+                audioRef.current?.click();
+                setShowRules(true);
+              }}
+            >
               Règles du jeu
             </button>
             <button type="button" className="pt-btn small" onClick={toggleSound}>
@@ -536,18 +588,27 @@ export default function App() {
           </div>
         </section>
         {showRules && (
-          <div className="pt-overlay" role="dialog" aria-modal="true" aria-label="Règles du jeu">
-            <div className="pt-panel pt-rules">
+          <div
+            className="pt-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Règles du jeu"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closeRules();
+            }}
+          >
+            <div className="pt-panel pt-rules" ref={rulesDialogRef}>
               <p className="pt-kicker">Mode d'emploi</p>
               <h2>Règles du jeu</h2>
               <ul>
                 <li>Chaque équipe lance trois boules. Le cochonnet est posé au hasard au début de la manche.</li>
                 <li>Une boule plus proche que la meilleure adverse rapporte un point. L'équipe la plus éloignée rejoue jusqu'à épuiser ses boules.</li>
                 <li>La première équipe à 13 points gagne la partie.</li>
-                <li>Le vent de la manche dévie les boules : la flèche du HUD indique sa direction.</li>
+                <li>Le vent de la manche dévie les boules : la flèche du HUD et les rafales sur le terrain indiquent sa direction.</li>
                 <li>Glissez sur le terrain vers le haut pour lancer, ou utilisez les flèches du clavier et Espace.</li>
+                <li>En solo, choisissez le niveau de Marcel au menu : Tranquille, Habituel ou Terrible.</li>
               </ul>
-              <button type="button" className="pt-btn primary" onClick={() => setShowRules(false)} autoFocus>
+              <button type="button" className="pt-btn primary" onClick={closeRules} autoFocus>
                 J'ai compris
               </button>
             </div>
@@ -608,6 +669,7 @@ export default function App() {
         <PetanqueCanvas
           boules={game.boules}
           aim={aim}
+          wind={wind}
           disabled={!humanCanThrow}
           onAimStart={handleAimStart}
           onAimMove={handleAimMove}
@@ -645,6 +707,11 @@ export default function App() {
       <p className="pt-status" data-testid="turn-status" role="status" aria-live="polite">
         {status}
       </p>
+      {lastMeasure && (
+        <p className="pt-measure" data-testid="last-distance">
+          Dernier lancer : {measureLabel(lastMeasure.team, game.mode)} à {lastMeasure.cm} cm du cochonnet
+        </p>
+      )}
       <p className="pt-hint">
         Glissez sur le terrain dans la direction du lancer, puis relâchez. Au clavier, les flèches visent, Espace
         lance ; Espace seul tente un tir assisté vers le cochonnet.
