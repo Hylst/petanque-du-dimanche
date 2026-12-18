@@ -94,6 +94,16 @@ describe("sauvegarde de La Petanque du Dimanche", () => {
     expect(normalizeSave({ version: 2, match: { ...match, boulesLeft: { blue: 0, red: 0 } } }).match).toBeNull();
   });
 
+  it("retire l etat aerien des boules d une sauvegarde reprise", () => {
+    const boules = [
+      { id: "cochonnet", kind: "cochonnet", x: 500, y: 300, vx: 0, vy: 0, moving: false },
+      { id: "blue-1-1", kind: "blue", x: 500, y: 400, vx: 0, vy: -300, moving: true, airLeft: 120, airTotal: 200, airFactor: 0.28, airWind: 2.2, airHeight: 46 },
+    ];
+    const match = { mode: "solo", round: 1, scores: { blue: 0, red: 0 }, turn: "blue", boulesLeft: { blue: 2, red: 3 }, boules, seed: 20261215 };
+    const saved = normalizeSave({ version: 2, match }).match!;
+    expect(saved.boules[1]).toEqual({ id: "blue-1-1", kind: "blue", x: 500, y: 400, vx: 0, vy: 0, moving: false });
+  });
+
   it("persiste et survit a un stockage qui leve", () => {
     const storage = memoryStorage();
     persistSave({ version: 2, soundEnabled: false, skill: "easy", stats: { wins: 1, losses: 0, rounds: 2, bestRound: 4 }, records: ZERO_RECORDS, match: null }, storage);

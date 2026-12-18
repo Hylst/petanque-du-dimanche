@@ -18,10 +18,15 @@ import {
   simulateThrow,
   stepWorld,
   WEATHER_LABELS,
+  SHOT_STYLES,
+  SHOT_STYLE_IDS,
+  predictThrow,
   weatherForRound,
   windForRound,
   type AiSkill,
   type Boule,
+  type ShotStyle,
+  type Vec,
 } from "./physics";
 
 describe("physique de la petanque", () => {
@@ -217,5 +222,61 @@ describe("physique de la petanque", () => {
     expect(WEATHER_LABELS.soleil).toBe("Soleil");
     expect(WEATHER_LABELS.mistral).toBe("Mistral");
     expect(WEATHER_LABELS.voile).toBe("Ciel voilé");
+  });
+
+  it("porte et demi-portee atterrissent avant de rouler, plus court que le roule", () => {
+    const dir = { x: 0, y: -1 };
+    const stopY = (style: ShotStyle) =>
+      simulateThrow([], createBoule("b", "blue"), dir, 0.55, { x: 0, y: 0 }, 1 / 120, style)[0].y;
+    expect(stopY("roule")).toBeLessThan(stopY("portee"));
+    expect(stopY("portee")).toBeLessThan(stopY("demi"));
+    const launched = launch(createBoule("b", "blue"), dir, 0.55, "portee");
+    expect(launched.airLeft).toBeGreaterThan(0);
+    expect(launched.airFactor).toBe(SHOT_STYLES.portee.landFactor);
+    expect(launch(createBoule("b", "blue"), dir, 0.55).airLeft).toBeUndefined();
+    expect(SHOT_STYLE_IDS).toEqual(["roule", "demi", "portee"]);
+  });
+
+  it("un lob passe au-dessus d une boule sans la toucher avant l atterrissage", () => {
+    const obstacle = createBoule("r1", "red", { x: 500, y: 420 });
+    const world = simulateThrow([obstacle], createBoule("b1", "blue"), { x: 0, y: -1 }, 0.75, { x: 0, y: 0 }, 1 / 120, "portee");
+    const red = world.find((b) => b.id === "r1")!;
+    expect(red.x).toBe(500);
+    expect(red.y).toBe(420);
+    const thrown = world.find((b) => b.id === "b1")!;
+    expect(thrown.y).toBeLessThan(380);
+  });
+
+  it("predictThrow annonce le point d atterrissage et l arret reels", () => {
+    const dir = { x: 0.2, y: -1 };
+    const wind = { x: 14, y: -6 };
+    const pred = predictThrow(COURT.launch, dir, 0.7, "demi", wind);
+    let world = [launch(createBoule("b1", "blue"), dir, 0.7, "demi")];
+    let landing: Vec | null = null;
+    for (let i = 0; i < 2000; i += 1) {
+      const res = stepWorld(world, 1 / 120, wind);
+      if (res.landed) landing = { x: res.boules[0].x, y: res.boules[0].y };
+      world = res.boules;
+      if (!res.moving) break;
+    }
+    expect(pred.landing).not.toBeNull();
+    expect(landing).not.toBeNull();
+    expect(distance(pred.landing!, landing!)).toBeLessThan(3);
+    expect(distance(pred.stop, world[0])).toBeLessThan(3);
+    expect(predictThrow(COURT.launch, dir, 0.7, "roule", wind).landing).toBeNull();
+  });
+
+  it("le vent devie davantage un lob qu un lancer sans vent", () => {
+    const calm = predictThrow(COURT.launch, { x: 0, y: -1 }, 0.6, "portee", { x: 0, y: 0 });
+    const windy = predictThrow(COURT.launch, { x: 0, y: -1 }, 0.6, "portee", { x: 18, y: 0 });
+    expect(windy.landing!.x).toBeGreaterThan(calm.landing!.x + 1);
+    expect(SHOT_STYLES.portee.airWindFactor).toBeGreaterThan(SHOT_STYLES.demi.airWindFactor);
+    expect(SHOT_STYLES.roule.airRatio).toBe(0);
+  });
+
+  it("une boule en vol ne traverse pas le bord et s arrete dans le terrain", () => {
+    const world = simulateThrow([], createBoule("b", "blue"), { x: 0, y: -1 }, 1, { x: 0, y: 0 }, 1 / 120, "portee");
+    expect(world[0].y).toBeGreaterThanOrEqual(COURT.minY);
+    expect(world[0].y).toBeLessThanOrEqual(COURT.maxY);
   });
 });

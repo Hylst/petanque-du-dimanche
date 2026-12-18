@@ -14,6 +14,12 @@ export interface Boule {
   vx: number;
   vy: number;
   moving: boolean;
+  /** Distance restante en vol (0 ou absente = boule au sol). */
+  airLeft?: number;
+  airTotal?: number;
+  airFactor?: number;
+  airWind?: number;
+  airHeight?: number;
 }
 
 export const COURT = {
@@ -35,6 +41,50 @@ const FRICTION = 540;
 const STOP_SPEED = 9;
 const WALL_BOUNCE = 0.52;
 const RESTITUTION = 0.86;
+
+export type ShotStyle = "roule" | "demi" | "portee";
+
+export interface ShotStyleDef {
+  id: ShotStyle;
+  label: string;
+  note: string;
+  airRatio: number;
+  landFactor: number;
+  airWindFactor: number;
+  arcHeight: number;
+}
+
+export const SHOT_STYLE_IDS: ShotStyle[] = ["roule", "demi", "portee"];
+
+export const SHOT_STYLES: Record<ShotStyle, ShotStyleDef> = {
+  roule: {
+    id: "roule",
+    label: "Roulé",
+    note: "Roule au sol, précis et régulier.",
+    airRatio: 0,
+    landFactor: 1,
+    airWindFactor: 1,
+    arcHeight: 0,
+  },
+  demi: {
+    id: "demi",
+    label: "Demi-portée",
+    note: "Petit lob : passe une boule et roule un peu.",
+    airRatio: 0.5,
+    landFactor: 0.55,
+    airWindFactor: 1.7,
+    arcHeight: 26,
+  },
+  portee: {
+    id: "portee",
+    label: "Portée",
+    note: "Grand lob : atterrit presque sur place, sensible au vent.",
+    airRatio: 0.82,
+    landFactor: 0.28,
+    airWindFactor: 2.2,
+    arcHeight: 46,
+  },
+};
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -67,17 +117,39 @@ export function createBoule(id: string, kind: Team, origin: Vec = COURT.launch):
   return { id, kind, x: origin.x, y: origin.y, vx: 0, vy: 0, moving: false };
 }
 
-export function launch(boule: Boule, direction: Vec, power: number): Boule {
+export function launch(boule: Boule, direction: Vec, power: number, style: ShotStyle = "roule"): Boule {
   const len = Math.hypot(direction.x, direction.y);
   const p = clamp(power, 0, 1);
   if (!Number.isFinite(len) || len < 1e-6 || p <= 0) return boule;
+  const def = SHOT_STYLES[style] ?? SHOT_STYLES.roule;
   const speed = 180 + p * 560;
+  const vx = (direction.x / len) * speed;
+  const vy = (direction.y / len) * speed;
+  if (def.airRatio <= 0) {
+    return { ...boule, vx, vy, moving: true };
+  }
+  const groundRange = (speed * speed) / (2 * FRICTION);
+  const airTotal = groundRange * def.airRatio;
   return {
     ...boule,
-    vx: (direction.x / len) * speed,
-    vy: (direction.y / len) * speed,
+    vx,
+    vy,
     moving: true,
+    airLeft: airTotal,
+    airTotal,
+    airFactor: def.landFactor,
+    airWind: def.airWindFactor,
+    airHeight: def.arcHeight,
   };
+}
+
+/** Hauteur visuelle d'une boule en vol (0 au sol), pour le rendu. */
+export function bouleHeight(boule: Boule): number {
+  const left = boule.airLeft ?? 0;
+  const total = boule.airTotal ?? 0;
+  if (left <= 0 || total <= 0) return 0;
+  const t = clamp(1 - left / total, 0, 1);
+  return (boule.airHeight ?? 0) * 4 * t * (1 - t);
 }
 
 /** Avance la simulation d'un pas dt. Renvoie true tant qu'une boule roule encore. */
@@ -85,14 +157,36 @@ export function stepWorld(
   boules: Boule[],
   dt: number,
   wind: Vec = { x: 0, y: 0 },
-): { boules: Boule[]; moving: boolean; collided: boolean; woodHit: boolean; bounced: boolean } {
+): { boules: Boule[]; moving: boolean; collided: boolean; woodHit: boolean; bounced: boolean; landed: boolean } {
   const next = boules.map((b) => ({ ...b }));
   let collided = false;
   let woodHit = false;
   let bounced = false;
+  let landed = false;
 
   for (const b of next) {
     if (!b.moving) continue;
+    if ((b.airLeft ?? 0) > 0) {
+      b.vx += wind.x * (b.airWind ?? 1) * dt;
+      b.vy += wind.y * (b.airWind ?? 1) * dt;
+      const airSpeed = Math.hypot(b.vx, b.vy);
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.airLeft = (b.airLeft ?? 0) - airSpeed * dt;
+      if (b.airLeft > 0) continue;
+      // atterrissage : l'effet retro casse la vitesse et la boule redevient terrestre
+      b.airLeft = 0;
+      const factor = b.airFactor ?? 1;
+      b.vx *= factor;
+      b.vy *= factor;
+      landed = true;
+      if (Math.hypot(b.vx, b.vy) <= STOP_SPEED) {
+        b.vx = 0;
+        b.vy = 0;
+        b.moving = false;
+        continue;
+      }
+    }
     b.vx += wind.x * dt;
     b.vy += wind.y * dt;
     const speed = Math.hypot(b.vx, b.vy);
@@ -120,6 +214,8 @@ export function stepWorld(
     for (let j = i + 1; j < next.length; j += 1) {
       const a = next[i];
       const b = next[j];
+      // une boule en vol passe au-dessus des autres
+      if ((a.airLeft ?? 0) > 0 || (b.airLeft ?? 0) > 0) continue;
       const rSum = radiusOf(a.kind) + radiusOf(b.kind);
       let dx = b.x - a.x;
       let dy = b.y - a.y;
@@ -190,7 +286,7 @@ export function stepWorld(
     }
   }
 
-  return { boules: next, moving: next.some((b) => b.moving), collided, woodHit, bounced };
+  return { boules: next, moving: next.some((b) => b.moving), collided, woodHit, bounced, landed };
 }
 
 /** Simule un lancer complet hors rendu, pratique pour les tests et l'IA. */
@@ -201,8 +297,9 @@ export function simulateThrow(
   power: number,
   wind: Vec = { x: 0, y: 0 },
   dt = 1 / 120,
+  style: ShotStyle = "roule",
 ): Boule[] {
-  let world = [...boules.map((b) => ({ ...b })), launch(boule, direction, power)];
+  let world = [...boules.map((b) => ({ ...b })), launch(boule, direction, power, style)];
   let guard = 0;
   while (guard < 3000) {
     const res = stepWorld(world, dt, wind);
@@ -211,6 +308,26 @@ export function simulateThrow(
     guard += 1;
   }
   return world.map((b) => ({ ...b, vx: 0, vy: 0, moving: false }));
+}
+
+/** Prevoit le point d'atterrissage (lobs) et le point d'arret d'un lancer, vent compris. */
+export function predictThrow(
+  origin: Vec,
+  direction: Vec,
+  power: number,
+  style: ShotStyle = "roule",
+  wind: Vec = { x: 0, y: 0 },
+): { landing: Vec | null; stop: Vec } {
+  const def = SHOT_STYLES[style] ?? SHOT_STYLES.roule;
+  let world = [launch(createBoule("preview", "blue", origin), direction, power, def.id)];
+  let landing: Vec | null = null;
+  for (let i = 0; i < 2000; i += 1) {
+    const res = stepWorld(world, 1 / 120, wind);
+    if (res.landed && !landing) landing = { x: res.boules[0].x, y: res.boules[0].y };
+    world = res.boules;
+    if (!res.moving) break;
+  }
+  return { landing, stop: { x: world[0].x, y: world[0].y } };
 }
 
 export function placeCochonnet(seed: number): Vec {
