@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.0 - 2026-12-18
+
+- Bilan par niveau de Marcel : le menu affiche les victoires et défaites en solo contre Tranquille, Habituel et Terrible, le niveau sélectionné en évidence.
+- Les compteurs par niveau sont conservés dans la sauvegarde locale, avec valeurs par défaut pour les anciennes sauvegardes.
+- Test unitaire de normalisation et de comptage par niveau, test E2E d'une défaite en Tranquille inscrite au menu.
+
 ## 2.6.1 - 2026-12-18
 
 - Marcel relance bien quand sa boule reste la plus éloignée et qu'il doit enchaîner deux lancers de suite : le minuteur de son tour attend la fin de l'animation au lieu de se perdre.

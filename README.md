@@ -23,14 +23,16 @@ Le vent de la manche est affiché dans le HUD : il dévie légèrement les boule
 ## Sauvegarde
 
 Les statistiques (parties gagnées, défaites, manches jouées, record de manche),
-le réglage du son et la manche en cours sont conservés localement dans une
+le bilan contre chaque niveau de Marcel, le réglage du son et la manche en
+cours sont conservés localement dans une
 sauvegarde versionnée tolérante aux données abîmées. Après un rechargement,
 le menu propose de reprendre la partie là où elle s'était arrêtée.
 
 ## Niveaux de Marcel
 
 En solo, Marcel joue à trois niveaux : Tranquille, Habituel et Terrible. Le
-choix est mémorisé avec le son, les statistiques et la partie en cours. Une
+choix est mémorisé avec le son, les statistiques et la partie en cours, et le
+menu tient le bilan des victoires et défaites contre chaque niveau. Une
 modale de règles explique le comptage et l'effet du vent, et le bilan de manche
 affiche la distance au cochonnet de chaque équipe en centimètres. Pendant la
 partie, la distance du dernier lancer s'affiche sous le statut, le vent se

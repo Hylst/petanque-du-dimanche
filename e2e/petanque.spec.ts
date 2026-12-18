@@ -259,6 +259,43 @@ test("solo : Marcel enchaîne deux lancers quand sa boule reste la plus éloign�
   await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer", { timeout: 12_000 });
 });
 
+test("bilan par niveau de Marcel : une defaite en Tranquille s inscrit au menu", async ({ page }) => {
+  const tracker = await trackErrors(page);
+  await page.goto("./");
+  await page.evaluate(() => {
+    localStorage.setItem("petanque-du-dimanche-v1", JSON.stringify({
+      version: 2,
+      soundEnabled: false,
+      skill: "easy",
+      stats: { wins: 0, losses: 0, rounds: 0, bestRound: 0 },
+      match: {
+        mode: "solo",
+        round: 1,
+        scores: { blue: 0, red: 12 },
+        turn: "blue",
+        boulesLeft: { blue: 1, red: 0 },
+        seed: 20261215,
+        boules: [
+          { id: "cochonnet", kind: "cochonnet", x: 500, y: 300, vx: 0, vy: 0, moving: false },
+          { id: "blue-1-1", kind: "blue", x: 560, y: 300, vx: 0, vy: 0, moving: false },
+          { id: "red-1-1", kind: "red", x: 480, y: 300, vx: 0, vy: 0, moving: false },
+        ],
+      },
+    }));
+  });
+  await page.reload();
+  await expect(page.getByTestId("skill-records")).toContainText("Tranquille : 0 victoire, 0 défaite");
+  await page.getByRole("button", { name: /Reprendre la partie/ }).click();
+  await dragThrow(page, 150, -20);
+  const dialog = page.getByRole("dialog", { name: "Fin de partie" });
+  await expect(dialog).toContainText("Marcel gagne !", { timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByTestId("skill-records")).toContainText("Tranquille : 0 victoire, 1 défaite");
+  await expect(page.getByTestId("skill-records").locator('[data-skill="normal"]')).toHaveText("Habituel : 0 victoire, 0 défaite");
+  expect(tracker.errors).toEqual([]);
+  expect(tracker.external).toEqual([]);
+});
+
 test("mobile 320 x 568 : pas de debordement horizontal", async ({ browser }) => {
   const context = await browser.newContext({
     baseURL: test.info().project.use.baseURL,

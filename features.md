@@ -64,6 +64,11 @@
 
 - [x] Marcel enchaîne deux lancers de suite en solo sans rester bloqué
 
+## Version 2.7.0
+
+- [x] Bilan des victoires et défaites par niveau de Marcel affiché au menu
+- [x] Compteurs par niveau conservés dans la sauvegarde locale
+
 ## Pistes
 
 - [ ] Terrain provençal avec variantes de météo

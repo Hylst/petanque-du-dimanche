@@ -12,6 +12,12 @@ function memoryStorage(initial: Record<string, string> = {}) {
   };
 }
 
+const ZERO_RECORDS = {
+  easy: { wins: 0, losses: 0 },
+  normal: { wins: 0, losses: 0 },
+  hard: { wins: 0, losses: 0 },
+};
+
 describe("sauvegarde de La Petanque du Dimanche", () => {
   it("retombe sur les valeurs par defaut sans sauvegarde", () => {
     expect(loadSave(memoryStorage())).toEqual(defaultSave());
@@ -26,13 +32,32 @@ describe("sauvegarde de La Petanque du Dimanche", () => {
       soundEnabled: true,
       skill: "normal",
       stats: { wins: 0, losses: 0, rounds: 0, bestRound: 0 },
+      records: ZERO_RECORDS,
       match: null,
     });
   });
 
   it("normalise les compteurs et conserve le son coupe", () => {
     const save = normalizeSave({ version: 9, soundEnabled: false, stats: { wins: 2.9, losses: 1, rounds: 5, bestRound: 99 } });
-    expect(save).toEqual({ version: 2, soundEnabled: false, skill: "normal", stats: { wins: 2, losses: 1, rounds: 5, bestRound: 13 }, match: null });
+    expect(save).toEqual({ version: 2, soundEnabled: false, skill: "normal", stats: { wins: 2, losses: 1, rounds: 5, bestRound: 13 }, records: ZERO_RECORDS, match: null });
+  });
+
+  it("normalise le bilan par niveau de Marcel et garde les issues solo separees", () => {
+    const save = normalizeSave({
+      version: 2,
+      skill: "hard",
+      stats: { wins: 2, losses: 1, rounds: 3, bestRound: 5 },
+      records: { easy: { wins: 1, losses: 2 }, normal: { wins: "x" }, hard: { wins: 99.7, losses: -1 } },
+      match: null,
+    });
+    expect(save.records).toEqual({ easy: { wins: 1, losses: 2 }, normal: { wins: 0, losses: 0 }, hard: { wins: 99, losses: 0 } });
+    let next = defaultSave();
+    next = recordOutcome(next, "win", "easy");
+    next = recordOutcome(next, "loss", "easy");
+    next = recordOutcome(next, "loss", "hard");
+    next = recordOutcome(next, "local");
+    expect(next.stats).toEqual({ wins: 1, losses: 2, rounds: 0, bestRound: 0 });
+    expect(next.records).toEqual({ easy: { wins: 1, losses: 1 }, normal: { wins: 0, losses: 0 }, hard: { wins: 0, losses: 1 } });
   });
 
   it("enregistre les manches et les issues sans depasser la cible", () => {
@@ -71,8 +96,8 @@ describe("sauvegarde de La Petanque du Dimanche", () => {
 
   it("persiste et survit a un stockage qui leve", () => {
     const storage = memoryStorage();
-    persistSave({ version: 2, soundEnabled: false, skill: "easy", stats: { wins: 1, losses: 0, rounds: 2, bestRound: 4 }, match: null }, storage);
-    expect(loadSave(storage)).toEqual({ version: 2, soundEnabled: false, skill: "easy", stats: { wins: 1, losses: 0, rounds: 2, bestRound: 4 }, match: null });
+    persistSave({ version: 2, soundEnabled: false, skill: "easy", stats: { wins: 1, losses: 0, rounds: 2, bestRound: 4 }, records: ZERO_RECORDS, match: null }, storage);
+    expect(loadSave(storage)).toEqual({ version: 2, soundEnabled: false, skill: "easy", stats: { wins: 1, losses: 0, rounds: 2, bestRound: 4 }, records: ZERO_RECORDS, match: null });
     const broken = {
       getItem: () => {
         throw new Error("non");

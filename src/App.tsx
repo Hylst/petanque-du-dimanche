@@ -338,7 +338,7 @@ export default function App() {
         pushGame(finished);
         let nextSave = recordRound(saveRef.current, Math.max(points.blue, points.red));
         if (winner) {
-          if (g.mode === "solo") nextSave = recordOutcome(nextSave, winner === "blue" ? "win" : "loss");
+          if (g.mode === "solo") nextSave = recordOutcome(nextSave, winner === "blue" ? "win" : "loss", saveRef.current.skill);
           else nextSave = recordOutcome(nextSave, "local");
           applySave({ ...nextSave, match: null });
           setStatus("");
@@ -607,6 +607,17 @@ export default function App() {
             <span>Taux de victoire : {winRate} %</span>
             <span>Manches jouées : {save.stats.rounds}</span>
             <span>Record de manche : {save.stats.bestRound}</span>
+          </div>
+          <div className="pt-records" data-testid="skill-records" role="group" aria-label="Bilan contre Marcel par niveau">
+            {AI_SKILLS.map((skill) => {
+              const record = save.records[skill];
+              return (
+                <span key={skill} data-skill={skill} className={save.skill === skill ? "on" : ""}>
+                  {SKILL_LABELS[skill]} : {record.wins} victoire{record.wins > 1 ? "s" : ""}, {record.losses} défaite
+                  {record.losses > 1 ? "s" : ""}
+                </span>
+              );
+            })}
           </div>
           <div className="pt-menu-tools">
             <button

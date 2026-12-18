@@ -22,11 +22,19 @@ export interface SavedMatch {
   seed: number;
 }
 
+export interface SkillRecord {
+  wins: number;
+  losses: number;
+}
+
+export type SkillRecords = Record<AiSkill, SkillRecord>;
+
 export interface SaveData {
   version: 2;
   soundEnabled: boolean;
   skill: AiSkill;
   stats: SaveStats;
+  records: SkillRecords;
   match: SavedMatch | null;
 }
 
@@ -38,6 +46,11 @@ export function defaultSave(): SaveData {
     soundEnabled: true,
     skill: "normal",
     stats: { wins: 0, losses: 0, rounds: 0, bestRound: 0 },
+    records: {
+      easy: { wins: 0, losses: 0 },
+      normal: { wins: 0, losses: 0 },
+      hard: { wins: 0, losses: 0 },
+    },
     match: null,
   };
 }
@@ -100,7 +113,12 @@ export function normalizeSave(raw: unknown): SaveData {
   if (!raw || typeof raw !== "object") return base;
   const data = raw as Record<string, unknown>;
   const stats = data.stats && typeof data.stats === "object" ? (data.stats as Record<string, unknown>) : {};
+  const records = data.records && typeof data.records === "object" ? (data.records as Record<string, unknown>) : {};
   const skill: AiSkill = data.skill === "easy" || data.skill === "hard" ? data.skill : "normal";
+  const recordFor = (level: AiSkill): SkillRecord => {
+    const raw = records[level] && typeof records[level] === "object" ? (records[level] as Record<string, unknown>) : {};
+    return { wins: count(raw.wins), losses: count(raw.losses) };
+  };
   return {
     version: 2,
     soundEnabled: typeof data.soundEnabled === "boolean" ? data.soundEnabled : true,
@@ -111,6 +129,7 @@ export function normalizeSave(raw: unknown): SaveData {
       rounds: count(stats.rounds),
       bestRound: count(stats.bestRound, 13),
     },
+    records: { easy: recordFor("easy"), normal: recordFor("normal"), hard: recordFor("hard") },
     match: normalizeMatch(data.match),
   };
 }
@@ -149,9 +168,15 @@ export function recordRound(save: SaveData, points: number): SaveData {
   return next;
 }
 
-export function recordOutcome(save: SaveData, outcome: "win" | "loss" | "local"): SaveData {
+export function recordOutcome(save: SaveData, outcome: "win" | "loss" | "local", skill?: AiSkill): SaveData {
   const next = normalizeSave(save);
-  if (outcome === "win") next.stats.wins += 1;
-  if (outcome === "loss") next.stats.losses += 1;
+  if (outcome === "win") {
+    next.stats.wins += 1;
+    if (skill) next.records[skill].wins += 1;
+  }
+  if (outcome === "loss") {
+    next.stats.losses += 1;
+    if (skill) next.records[skill].losses += 1;
+  }
   return next;
 }

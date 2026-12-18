@@ -191,6 +191,26 @@ button {
   padding: 9px 14px;
 }
 
+.pt-records {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  width: 100%;
+  max-width: 640px;
+  font-size: 12px;
+  color: #4e321c;
+  background: rgba(255, 246, 228, 0.45);
+  border: 1px dashed rgba(83, 45, 19, 0.2);
+  border-radius: 12px;
+  padding: 7px 14px;
+}
+
+.pt-records span.on {
+  color: #1b4f78;
+  font-weight: 700;
+}
+
 .pt-credit {
   position: relative;
   max-width: 640px;
