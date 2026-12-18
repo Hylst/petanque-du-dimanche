@@ -5,6 +5,8 @@ import {
   AI_SKILLS,
   BOULES_PER_TEAM,
   COURT,
+  SHOT_STYLES,
+  SHOT_STYLE_IDS,
   TARGET_SCORE,
   bouleDistanceCm,
   clamp,
@@ -22,6 +24,7 @@ import {
   windForRound,
   type AiSkill,
   type Boule,
+  type ShotStyle,
   type Team,
   type Vec,
 } from "./game/physics";
@@ -114,6 +117,8 @@ export default function App() {
   const saveRef = useRef(save);
   const [screen, setScreen] = useState<Screen>("menu");
   const screenRef = useRef<Screen>("menu");
+  const [shotStyle, setShotStyle] = useState<ShotStyle>("roule");
+  const shotStyleRef = useRef<ShotStyle>("roule");
   const [game, setGame] = useState<GameState | null>(null);
   const gameRef = useRef<GameState | null>(null);
   const [aim, setAim] = useState<AimPreview | null>(null);
@@ -373,7 +378,7 @@ export default function App() {
   );
 
   const performThrow = useCallback(
-    (team: Team, direction: Vec, power: number) => {
+    (team: Team, direction: Vec, power: number, style: ShotStyle = "roule") => {
       const g = gameRef.current;
       if (!g || busyRef.current || screenRef.current !== "playing" || g.turn !== team) return;
       if (g.boulesLeft[team] <= 0) return;
@@ -381,7 +386,7 @@ export default function App() {
       setAnimating(true);
       const existing = g.boules.filter((b) => b.kind === team).length;
       const boule = createBoule(`${team}-${g.round}-${existing + 1}`, team);
-      const launched = launch(boule, direction, power);
+      const launched = launch(boule, direction, power, style);
       const nextBoules = [...g.boules.map((b) => ({ ...b })), launched];
       const nextLeft: Scores = { ...g.boulesLeft, [team]: Math.max(0, g.boulesLeft[team] - 1) };
       const updated: GameState = { ...g, boules: nextBoules, boulesLeft: nextLeft, turn: team };
@@ -453,6 +458,31 @@ export default function App() {
 
   const humanCanThrow = screen === "playing" && !animating && !!game && (game.mode === "local" || game.turn === "blue");
 
+  const selectShotStyle = useCallback((style: ShotStyle) => {
+    if (!SHOT_STYLES[style]) return;
+    shotStyleRef.current = style;
+    setShotStyle(style);
+    if (screenRef.current === "playing") {
+      setStatus(`Technique : ${SHOT_STYLES[style].label}. ${SHOT_STYLES[style].note}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!humanCanThrow) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      const index = ["1", "2", "3"].indexOf(event.key);
+      if (index >= 0) {
+        event.preventDefault();
+        selectShotStyle(SHOT_STYLE_IDS[index]);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [humanCanThrow, selectShotStyle]);
+
   const handleAimStart = (point: Vec) => {
     if (!humanCanThrow) return;
     dragRef.current = { start: point, current: point };
@@ -489,7 +519,7 @@ export default function App() {
     aimRef.current = null;
     setAim(null);
     if (!drag || !humanCanThrow || !current || !gameRef.current) return;
-    performThrow(gameRef.current.turn, current.direction, current.power);
+    performThrow(gameRef.current.turn, current.direction, current.power, shotStyleRef.current);
   };
 
   const handleAimCancel = () => {
@@ -516,7 +546,7 @@ export default function App() {
         handleQuickThrow();
         return;
       }
-      performThrow(g.turn, current.direction, current.power);
+      performThrow(g.turn, current.direction, current.power, shotStyleRef.current);
       return;
     }
     const base = keyAimRef.current ?? { direction: { x: 0, y: -1 }, power: 0.5 };
@@ -541,7 +571,7 @@ export default function App() {
     const cochonnet = g.boules.find((b) => b.kind === "cochonnet");
     if (!cochonnet) return;
     const shot = computeAiShot(COURT.launch, cochonnet, g.seed + g.round * 17 + g.boules.length);
-    performThrow(g.turn, shot.direction, shot.power);
+    performThrow(g.turn, shot.direction, shot.power, "roule");
   };
 
   const soundLabel = save.soundEnabled ? "Couper le son" : "Activer le son";
@@ -566,8 +596,8 @@ export default function App() {
         />
         <p className="pt-intro">
           Un carré de terre battue, trois boules par équipe et Marcel, à trois niveaux d'exigence.
-          Glissez vers le haut pour lancer, marquez un point par boule plus proche que la meilleure
-          adverse, et filez jusqu'à 13.
+          Glissez vers le haut pour lancer, choisissez roulé, demi-portée ou portée, marquez un point
+          par boule plus proche que la meilleure adverse, et filez jusqu'à 13.
         </p>
         <div className="pt-actions">
           {save.match && (
@@ -657,6 +687,7 @@ export default function App() {
                 <li>La première équipe à 13 points gagne la partie.</li>
                 <li>Le vent de la manche dévie les boules : la flèche du HUD et les rafales sur le terrain indiquent sa direction. La météo change à chaque manche : soleil, ciel voilé ou mistral.</li>
                 <li>Glissez sur le terrain vers le haut pour lancer, ou utilisez les flèches du clavier et Espace.</li>
+                <li>Trois techniques : Roulé (au sol), Demi-portée (petit lob qui passe au-dessus des boules) et Portée (grand lob qui atterrit presque sur place). Touches 1, 2 et 3 pour changer.</li>
                 <li>En solo, choisissez le niveau de Marcel au menu : Tranquille, Habituel ou Terrible.</li>
               </ul>
               <button type="button" className="pt-btn primary" onClick={closeRules} autoFocus>
@@ -732,6 +763,7 @@ export default function App() {
           aim={aim}
           wind={wind}
           weather={weather}
+          style={shotStyle}
           disabled={!humanCanThrow}
           onAimStart={handleAimStart}
           onAimMove={handleAimMove}
@@ -766,6 +798,27 @@ export default function App() {
         </div>
       </div>
 
+      <div className="pt-shot-style" role="group" aria-label="Technique de lancer" data-testid="shot-style">
+        {SHOT_STYLE_IDS.map((id, index) => (
+          <button
+            key={id}
+            type="button"
+            className={`pt-style-btn ${shotStyle === id ? "on" : ""}`}
+            aria-pressed={shotStyle === id}
+            data-style={id}
+            disabled={!humanCanThrow}
+            onClick={() => selectShotStyle(id)}
+          >
+            <span className="pt-style-key" aria-hidden>
+              {index + 1}
+            </span>
+            {SHOT_STYLES[id].label}
+          </button>
+        ))}
+      </div>
+      <p className="pt-style-note" data-testid="style-note">
+        {SHOT_STYLES[shotStyle].note}
+      </p>
       <p className="pt-status" data-testid="turn-status" role="status" aria-live="polite">
         {status}
       </p>

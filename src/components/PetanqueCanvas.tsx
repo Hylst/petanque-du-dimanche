@@ -1,6 +1,18 @@
 import { useEffect, useRef } from "react";
 import type { PointerEvent as ReactPointerEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
-import { COURT, leadingBouleId, mulberry32, radiusOf, type Boule, type Vec, type Weather } from "../game/physics";
+import {
+  COURT,
+  SHOT_STYLES,
+  bouleHeight,
+  leadingBouleId,
+  mulberry32,
+  predictThrow,
+  radiusOf,
+  type Boule,
+  type ShotStyle,
+  type Vec,
+  type Weather,
+} from "../game/physics";
 
 export interface AimPreview {
   direction: Vec;
@@ -12,6 +24,7 @@ interface Props {
   aim: AimPreview | null;
   wind: Vec;
   weather: Weather;
+  style: ShotStyle;
   disabled: boolean;
   onAimStart: (point: Vec) => void;
   onAimMove: (point: Vec) => void;
@@ -58,8 +71,20 @@ function drawGrassTuft(ctx: CanvasRenderingContext2D, x: number, y: number, rng:
 
 function drawBoule(ctx: CanvasRenderingContext2D, boule: Boule) {
   const r = radiusOf(boule.kind);
+  const h = bouleHeight(boule);
+  if (h > 0) {
+    // ombre au sol, decalee et adoucie par la hauteur
+    ctx.save();
+    ctx.translate(boule.x + 2 + h * 0.34, boule.y + 4 + h * 0.46);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * (1.02 - h * 0.004), r * (0.92 - h * 0.003), 0, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(40, 22, 8, ${Math.max(0.12, 0.34 - h * 0.0042)})`;
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.save();
-  ctx.translate(boule.x, boule.y);
+  ctx.translate(boule.x - h * 0.08, boule.y - h * 0.22);
+  if (h > 0) ctx.scale(1 + h * 0.004, 1 + h * 0.004);
   // trainee de mouvement
   if (boule.moving) {
     const speed = Math.hypot(boule.vx, boule.vy);
@@ -67,7 +92,7 @@ function drawBoule(ctx: CanvasRenderingContext2D, boule: Boule) {
       const nx = boule.vx / speed;
       const ny = boule.vy / speed;
       const trail = ctx.createLinearGradient(0, 0, -nx * r * 3.4, -ny * r * 3.4);
-      trail.addColorStop(0, "rgba(255, 246, 220, 0.38)");
+      trail.addColorStop(0, h > 0 ? "rgba(255, 246, 220, 0.22)" : "rgba(255, 246, 220, 0.38)");
       trail.addColorStop(1, "rgba(255, 246, 220, 0)");
       ctx.strokeStyle = trail;
       ctx.lineWidth = r * 0.9;
@@ -78,11 +103,13 @@ function drawBoule(ctx: CanvasRenderingContext2D, boule: Boule) {
       ctx.stroke();
     }
   }
-  // ombre portee
-  ctx.beginPath();
-  ctx.ellipse(2, 4, r * 1.02, r * 0.92, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(40, 22, 8, 0.34)";
-  ctx.fill();
+  // ombre portee au sol
+  if (h <= 0) {
+    ctx.beginPath();
+    ctx.ellipse(2, 4, r * 1.02, r * 0.92, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(40, 22, 8, 0.34)";
+    ctx.fill();
+  }
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   if (boule.kind === "cochonnet") {
@@ -144,6 +171,107 @@ function drawBoule(ctx: CanvasRenderingContext2D, boule: Boule) {
     ctx.fillStyle = "rgba(255,255,255,0.5)";
     ctx.fill();
   }
+  ctx.restore();
+}
+
+function drawAim(ctx: CanvasRenderingContext2D, aim: AimPreview, style: ShotStyle, wind: Vec) {
+  const def = SHOT_STYLES[style] ?? SHOT_STYLES.roule;
+  const pred = predictThrow(COURT.launch, aim.direction, aim.power, def.id, wind);
+  const start = COURT.launch;
+  const stop = pred.stop;
+  const landing = def.airRatio > 0 ? (pred.landing ?? stop) : null;
+  ctx.save();
+  // ligne de visee en pointilles jusqu au point d arret prevu
+  const steps = 18;
+  for (let step = 1; step <= steps; step += 1) {
+    const t = step / steps;
+    ctx.beginPath();
+    ctx.arc(start.x + (stop.x - start.x) * t, start.y + (stop.y - start.y) * t, 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255, 250, 232, ${0.18 + 0.5 * t})`;
+    ctx.fill();
+  }
+  if (landing) {
+    // arc de lob et reticule d atterrissage
+    const dx = landing.x - start.x;
+    const dy = landing.y - start.y;
+    const len = Math.hypot(dx, dy) || 1;
+    // perpendiculaire orientee vers le haut de l ecran pour garder l arc lisible
+    let nx = -dy / len;
+    let ny = dx / len;
+    if (ny > 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const bow = def.arcHeight * 0.7;
+    const ctrlX = start.x + dx * 0.5 + nx * bow;
+    const ctrlY = start.y + dy * 0.5 + ny * bow;
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, landing.x, landing.y);
+    ctx.setLineDash([3, 7]);
+    ctx.strokeStyle = "rgba(48, 27, 10, 0.45)";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 250, 232, 0.82)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // reticule d atterrissage (double anneau + reperes)
+    ctx.strokeStyle = "rgba(48, 27, 10, 0.5)";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(landing.x, landing.y, 18, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(landing.x, landing.y, 6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 250, 232, 0.94)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(landing.x, landing.y, 18, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(landing.x, landing.y, 6, 0, Math.PI * 2);
+    ctx.stroke();
+    for (const angle of [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2]) {
+      ctx.beginPath();
+      ctx.moveTo(landing.x + Math.cos(angle) * 21, landing.y + Math.sin(angle) * 21);
+      ctx.lineTo(landing.x + Math.cos(angle) * 28, landing.y + Math.sin(angle) * 28);
+      ctx.stroke();
+    }
+    // roulage restant apres l atterrissage
+    if (Math.hypot(stop.x - landing.x, stop.y - landing.y) > 10) {
+      ctx.setLineDash([2, 5]);
+      ctx.strokeStyle = "rgba(255, 250, 232, 0.6)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(landing.x, landing.y);
+      ctx.lineTo(stop.x, stop.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(stop.x, stop.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 250, 232, 0.85)";
+      ctx.fill();
+    }
+  } else {
+    // cible fantome pour le roule
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.arc(stop.x, stop.y, COURT.bouleRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255, 244, 214, ${0.5 + aim.power * 0.45})`;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // jauge autour du cercle de lancer
+  const hue = 120 - aim.power * 100;
+  ctx.beginPath();
+  ctx.arc(COURT.launch.x, COURT.launch.y, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * aim.power);
+  ctx.strokeStyle = `hsla(${hue}, 78%, 52%, 0.92)`;
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -260,7 +388,14 @@ function drawWeather(ctx: CanvasRenderingContext2D, weather: Weather) {
   ctx.restore();
 }
 
-function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPreview | null, wind: Vec, weather: Weather) {
+function drawCourt(
+  ctx: CanvasRenderingContext2D,
+  boules: Boule[],
+  aim: AimPreview | null,
+  wind: Vec,
+  weather: Weather,
+  style: ShotStyle,
+) {
   const W = COURT.width;
   const H = COURT.height;
   ctx.clearRect(0, 0, W, H);
@@ -354,38 +489,7 @@ function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPrevi
   drawWind(ctx, wind);
 
   // visee en cours
-  if (aim) {
-    const len = 70 + aim.power * 250;
-    const endX = COURT.launch.x + aim.direction.x * len;
-    const endY = COURT.launch.y + aim.direction.y * len;
-    ctx.save();
-    // ligne pointillee
-    const steps = 16;
-    for (let step = 1; step <= steps; step += 1) {
-      const t = step / steps;
-      ctx.beginPath();
-      ctx.arc(COURT.launch.x + (endX - COURT.launch.x) * t, COURT.launch.y + (endY - COURT.launch.y) * t, 2.4, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 250, 232, ${0.2 + 0.65 * t})`;
-      ctx.fill();
-    }
-    // cible fantome
-    ctx.setLineDash([5, 5]);
-    ctx.beginPath();
-    ctx.arc(endX, endY, COURT.bouleRadius, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(255, 244, 214, ${0.5 + aim.power * 0.45})`;
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // jauge autour du cercle de lancer
-    const hue = 120 - aim.power * 100;
-    ctx.beginPath();
-    ctx.arc(COURT.launch.x, COURT.launch.y, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * aim.power);
-    ctx.strokeStyle = `hsla(${hue}, 78%, 52%, 0.92)`;
-    ctx.lineWidth = 5;
-    ctx.lineCap = "round";
-    ctx.stroke();
-    ctx.restore();
-  }
+  if (aim) drawAim(ctx, aim, style, wind);
 
   for (const b of boules) drawBoule(ctx, b);
 
@@ -406,7 +510,19 @@ function drawCourt(ctx: CanvasRenderingContext2D, boules: Boule[], aim: AimPrevi
   }
 }
 
-export function PetanqueCanvas({ boules, aim, wind, weather, disabled, onAimStart, onAimMove, onAimEnd, onAimCancel, onKeyAim }: Props) {
+export function PetanqueCanvas({
+  boules,
+  aim,
+  wind,
+  weather,
+  style,
+  disabled,
+  onAimStart,
+  onAimMove,
+  onAimEnd,
+  onAimCancel,
+  onKeyAim,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointerRef = useRef<number | null>(null);
 
@@ -415,8 +531,8 @@ export function PetanqueCanvas({ boules, aim, wind, weather, disabled, onAimStar
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    drawCourt(ctx, boules, aim, wind, weather);
-  }, [boules, aim, wind, weather]);
+    drawCourt(ctx, boules, aim, wind, weather, style);
+  }, [boules, aim, wind, weather, style]);
 
   const toWorld = (event: ReactPointerEvent<HTMLCanvasElement>): Vec => {
     const canvas = canvasRef.current!;

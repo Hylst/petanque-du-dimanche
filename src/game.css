@@ -383,6 +383,81 @@ button {
   background: var(--pt-red);
 }
 
+.pt-shot-style {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 auto;
+  max-width: 100%;
+}
+
+.pt-style-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(59, 36, 18, 0.28);
+  background: rgba(255, 246, 228, 0.78);
+  color: #3b2412;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.12s ease;
+}
+
+.pt-style-btn:hover:not(:disabled),
+.pt-style-btn:focus-visible {
+  background: #fffaf0;
+  border-color: rgba(59, 36, 18, 0.5);
+}
+
+.pt-style-btn:focus-visible {
+  outline: 3px solid #fff6e4;
+  outline-offset: 2px;
+}
+
+.pt-style-btn.on {
+  background: #43230e;
+  border-color: #2c1708;
+  color: #fff6e4;
+  box-shadow: 0 2px 6px rgba(44, 23, 8, 0.3);
+}
+
+.pt-style-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pt-style-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: rgba(59, 36, 18, 0.12);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pt-style-btn.on .pt-style-key {
+  background: rgba(255, 246, 228, 0.22);
+}
+
+.pt-style-note {
+  margin: 0 auto;
+  max-width: 640px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #5c3a1c;
+}
+
 .pt-status {
   margin: 0;
   text-align: center;

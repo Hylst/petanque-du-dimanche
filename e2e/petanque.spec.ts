@@ -122,6 +122,7 @@ test("regles du jeu : modale accessible et fermeture par Echap", async ({ page }
   await expect(dialog).toContainText("13 points");
   await expect(dialog).toContainText("vent de la manche");
   await expect(dialog).toContainText("Tranquille, Habituel ou Terrible");
+  await expect(dialog).toContainText("Portée");
   const okBtn = page.getByRole("button", { name: "J'ai compris" });
   await expect(okBtn).toBeFocused();
   await page.keyboard.press("Tab");
@@ -322,6 +323,30 @@ test("meteo : mistral sur la manche 2, soleil sur la manche 1", async ({ page })
   await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("button", { name: "Partie solo" }).click();
   await expect(page.getByTestId("weather")).toHaveText("Soleil");
+  expect(tracker.errors).toEqual([]);
+  expect(tracker.external).toEqual([]);
+});
+
+test("techniques de lancer : selecteur, clic, clavier et portee", async ({ page }) => {
+  const tracker = await trackErrors(page);
+  await page.goto("./");
+  await page.getByRole("button", { name: "Partie solo" }).click();
+  const group = page.getByRole("group", { name: "Technique de lancer" });
+  await expect(group).toBeVisible();
+  const roule = group.locator('[data-style="roule"]');
+  const portee = group.locator('[data-style="portee"]');
+  await expect(roule).toHaveAttribute("aria-pressed", "true");
+  await portee.click();
+  await expect(portee).toHaveAttribute("aria-pressed", "true");
+  await expect(roule).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("style-note")).toContainText("Grand lob");
+  await page.keyboard.press("2");
+  await expect(group.locator('[data-style="demi"]')).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("3");
+  await expect(portee).toHaveAttribute("aria-pressed", "true");
+  await dragThrow(page, 10, -140);
+  await expect(page.getByTestId("turn-status")).toContainText("Marcel", { timeout: 10_000 });
+  await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer", { timeout: 30_000 });
   expect(tracker.errors).toEqual([]);
   expect(tracker.external).toEqual([]);
 });
