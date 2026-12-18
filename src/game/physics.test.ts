@@ -183,6 +183,16 @@ describe("physique de la petanque", () => {
     expect(bouleDistanceCm([createBoule("b2", "blue", { x: 500, y: 300 })], "b2")).toBeNull();
   });
 
+  it("signale un rebond sur le bord du terrain", () => {
+    const nearLeft = { ...createBoule("b1", "blue", { x: COURT.minX + 16, y: 300 }), vx: -300, vy: 0, moving: true };
+    const res = stepWorld([createCochonnet(500, 300), nearLeft], 1 / 60);
+    expect(res.bounced).toBe(true);
+    expect(res.boules[1].vx).toBeGreaterThan(0);
+    const slow = { ...createBoule("b2", "blue", { x: COURT.minX + 16, y: 300 }), vx: -40, vy: 0, moving: true };
+    const calm = stepWorld([createCochonnet(500, 300), slow], 1 / 60);
+    expect(calm.bounced).toBe(false);
+  });
+
   it("signale un choc sur le cochonnet", () => {
     const cochonnet = createCochonnet(500, 300);
     const incoming = { ...createBoule("b1", "blue", { x: 500, y: 320 }), vy: -400, moving: true };

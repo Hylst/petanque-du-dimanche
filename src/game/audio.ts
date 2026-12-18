@@ -119,6 +119,11 @@ export class PetanqueAudio {
     if (this.rollGain && this.ctx) this.rollGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.06);
   }
 
+  clackWall() {
+    this.noise(0.12, 0.07, 320);
+    this.tone(120, 0.1, "sine", 0.045);
+  }
+
   clackWood() {
     this.tone(320, 0.1, "triangle", 0.075);
     this.tone(180, 0.14, "sine", 0.05, 0.01);

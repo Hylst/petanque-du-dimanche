@@ -22,8 +22,8 @@ Le vent de la manche est affiché dans le HUD : il dévie légèrement les boule
 
 ## Sauvegarde
 
-Les statistiques (parties gagnées, manches jouées, record de manche), le
-réglage du son et la manche en cours sont conservés localement dans une
+Les statistiques (parties gagnées, défaites, manches jouées, record de manche),
+le réglage du son et la manche en cours sont conservés localement dans une
 sauvegarde versionnée tolérante aux données abîmées. Après un rechargement,
 le menu propose de reprendre la partie là où elle s'était arrêtée.
 
@@ -36,7 +36,9 @@ affiche la distance au cochonnet de chaque équipe en centimètres. Pendant la
 partie, la distance du dernier lancer s'affiche sous le statut, le vent se
 voit aussi sur le terrain, en rafales et feuilles poussées, et un anneau
 pointillé entoure la boule en tête dès que tout est immobile. En solo, le HUD
-rappelle le niveau de Marcel.
+rappelle le niveau de Marcel. Les rebonds sur les bords du terrain ont un son
+mat dédié, et les bilans de manche et de fin de partie gardent le focus au
+clavier.
 
 ## Commandes
 

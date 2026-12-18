@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.5.0 - 2026-12-18
+
+- Les bilans de manche et de fin de partie gardent le focus au clavier.
+- Les rebonds sur les bords du terrain ont leur propre son mat.
+- Le menu affiche les défaites et présente Marcel à trois niveaux d'exigence.
+
 ## 2.4.0 - 2026-12-18
 
 - Anneau pointillé autour de la boule en tête, la plus proche du cochonnet, dès que tout s'arrête.

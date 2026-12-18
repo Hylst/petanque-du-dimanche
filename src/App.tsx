@@ -127,6 +127,7 @@ export default function App() {
   const [lastMeasure, setLastMeasure] = useState<{ team: Team; cm: number } | null>(null);
   const rulesDialogRef = useRef<HTMLDivElement | null>(null);
   const rulesBtnRef = useRef<HTMLButtonElement | null>(null);
+  const endDialogRef = useRef<HTMLDivElement | null>(null);
 
   if (!audioRef.current) audioRef.current = new PetanqueAudio();
 
@@ -167,6 +168,36 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [showRules, closeRules]);
+
+  // Les bilans de manche et de fin de partie gardent le focus au clavier.
+  useEffect(() => {
+    if (screen !== "roundEnd" && screen !== "gameEnd") return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const focusables = Array.from(
+        endDialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])') ?? [],
+      );
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (!endDialogRef.current?.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [screen]);
 
   const applySave = useCallback((next: SaveData) => {
     const clean = normalizeSave(next);
@@ -363,6 +394,7 @@ export default function App() {
       let world = nextBoules.map((b) => ({ ...b }));
       let last = performance.now();
       let lastClack = 0;
+      let lastBounce = 0;
       const tick = (now: number) => {
         if (screenRef.current !== "playing") return;
         const dt = Math.min(1 / 30, Math.max(0.001, (now - last) / 1000));
@@ -375,6 +407,10 @@ export default function App() {
           lastClack = now;
           if (result.woodHit) audioRef.current?.clackWood();
           else audioRef.current?.clack(topSpeed / 740);
+        }
+        if (result.bounced && now - lastBounce > 140) {
+          lastBounce = now;
+          audioRef.current?.clackWall();
         }
         const current = gameRef.current;
         if (!current) return;
@@ -526,9 +562,9 @@ export default function App() {
           height={384}
         />
         <p className="pt-intro">
-          Un carré de terre battue, trois boules par équipe et un adversaire qui vise le cochonnet sans
-          trembler. Glissez vers le haut pour lancer, marquez un point par boule plus proche que la
-          meilleure adverse, et filez jusqu'à 13.
+          Un carré de terre battue, trois boules par équipe et Marcel, à trois niveaux d'exigence.
+          Glissez vers le haut pour lancer, marquez un point par boule plus proche que la meilleure
+          adverse, et filez jusqu'à 13.
         </p>
         <div className="pt-actions">
           {save.match && (
@@ -566,6 +602,7 @@ export default function App() {
         <section className="pt-menu-meta" aria-label="Statistiques et options">
           <div className="pt-stats">
             <span>Parties gagnées : {save.stats.wins}</span>
+            <span>Défaites : {save.stats.losses}</span>
             <span>Taux de victoire : {winRate} %</span>
             <span>Manches jouées : {save.stats.rounds}</span>
             <span>Record de manche : {save.stats.bestRound}</span>
@@ -724,7 +761,7 @@ export default function App() {
 
       {screen === "roundEnd" && game.roundPoints && (
         <div className="pt-overlay" role="dialog" aria-modal="true" aria-label="Manche terminée">
-          <div className="pt-panel">
+          <div className="pt-panel" ref={endDialogRef}>
             <p className="pt-kicker">Manche {game.round}</p>
             <h2>Manche terminée</h2>
             <p className="pt-overlay-score">
@@ -755,7 +792,7 @@ export default function App() {
 
       {screen === "gameEnd" && game.winner && (
         <div className="pt-overlay" role="dialog" aria-modal="true" aria-label="Fin de partie">
-          <div className="pt-panel">
+          <div className="pt-panel" ref={endDialogRef}>
             <p className="pt-kicker">Fin de partie</p>
             <h2>{game.mode === "solo" ? (game.winner === "blue" ? "Vous gagnez !" : "Marcel gagne !") : `${teamName(game.winner, game.mode)} gagne !`}</h2>
             <p className="pt-overlay-total">

@@ -49,6 +49,12 @@
 - [x] Anneau sur la boule en tête quand les boules sont immobiles
 - [x] Niveau de Marcel affiché dans le HUD en solo
 
+## Version 2.5.0
+
+- [x] Piège du focus sur les bilans de manche et de fin de partie
+- [x] Son de rebond sur les bords du terrain
+- [x] Défaites affichées au menu et texte d'accueil aligné sur les niveaux de Marcel
+
 ## Pistes
 
 - [ ] Terrain provençal avec variantes de météo

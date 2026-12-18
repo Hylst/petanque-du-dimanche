@@ -85,10 +85,11 @@ export function stepWorld(
   boules: Boule[],
   dt: number,
   wind: Vec = { x: 0, y: 0 },
-): { boules: Boule[]; moving: boolean; collided: boolean; woodHit: boolean } {
+): { boules: Boule[]; moving: boolean; collided: boolean; woodHit: boolean; bounced: boolean } {
   const next = boules.map((b) => ({ ...b }));
   let collided = false;
   let woodHit = false;
+  let bounced = false;
 
   for (const b of next) {
     if (!b.moving) continue;
@@ -161,19 +162,24 @@ export function stepWorld(
   // bords du terrain
   for (const b of next) {
     const r = radiusOf(b.kind);
+    const impact = Math.hypot(b.vx, b.vy);
     if (b.x - r < COURT.minX) {
       b.x = COURT.minX + r;
       b.vx = Math.abs(b.vx) * WALL_BOUNCE;
+      if (impact > 90) bounced = true;
     } else if (b.x + r > COURT.maxX) {
       b.x = COURT.maxX - r;
       b.vx = -Math.abs(b.vx) * WALL_BOUNCE;
+      if (impact > 90) bounced = true;
     }
     if (b.y - r < COURT.minY) {
       b.y = COURT.minY + r;
       b.vy = Math.abs(b.vy) * WALL_BOUNCE;
+      if (impact > 90) bounced = true;
     } else if (b.y + r > COURT.maxY) {
       b.y = COURT.maxY - r;
       b.vy = -Math.abs(b.vy) * WALL_BOUNCE;
+      if (impact > 90) bounced = true;
     }
     if (Math.abs(b.vx) > STOP_SPEED || Math.abs(b.vy) > STOP_SPEED) {
       if (b.moving === false && (b.vx !== 0 || b.vy !== 0)) b.moving = true;
@@ -184,7 +190,7 @@ export function stepWorld(
     }
   }
 
-  return { boules: next, moving: next.some((b) => b.moving), collided, woodHit };
+  return { boules: next, moving: next.some((b) => b.moving), collided, woodHit, bounced };
 }
 
 /** Simule un lancer complet hors rendu, pratique pour les tests et l'IA. */

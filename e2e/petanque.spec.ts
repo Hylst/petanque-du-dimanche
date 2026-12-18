@@ -32,6 +32,8 @@ test("menu, credits et partie solo au glisser", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "La Pétanque du Dimanche" })).toBeVisible();
   await expect(page.getByText("Geoffroy Streit (Hylst)")).toBeVisible();
   await expect(page.getByText("Graphismes générés par IA")).toBeVisible();
+  await expect(page.getByText("Défaites :")).toBeVisible();
+  await expect(page.getByText("trois niveaux d'exigence")).toBeVisible();
   await expect(page.getByTestId("game-version")).toHaveText(/^Version \d+\.\d+\.\d+$/);
   const menuArt = page.locator(".pt-menu-art");
   await expect
@@ -213,6 +215,12 @@ test("bilan de manche : distances au cochonnet affichees", async ({ page }) => {
   await dragThrow(page, 0, -110);
   const dialog = page.getByRole("dialog", { name: "Manche terminée" });
   await expect(dialog).toBeVisible({ timeout: 15_000 });
+  const nextBtn = page.getByRole("button", { name: "Manche suivante" });
+  await expect(nextBtn).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(nextBtn).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(nextBtn).toBeFocused();
   const distances = page.getByTestId("round-distances");
   await expect(distances).toContainText("Distance au cochonnet");
   await expect(distances).toContainText("Joueur 1");
