@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.1 - 2026-12-18
+
+- Marcel relance bien quand sa boule reste la plus éloignée et qu'il doit enchaîner deux lancers de suite : le minuteur de son tour attend la fin de l'animation au lieu de se perdre.
+
 ## 2.6.0 - 2026-12-18
 
 - Le bilan de manche annonce qui commence la manche suivante.

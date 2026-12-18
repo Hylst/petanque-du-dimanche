@@ -432,7 +432,7 @@ export default function App() {
 
   // Marcel joue tout seul en solo.
   useEffect(() => {
-    if (screen !== "playing" || !game || game.mode !== "solo" || game.turn !== "red") return;
+    if (screen !== "playing" || animating || !game || game.mode !== "solo" || game.turn !== "red") return;
     const timer = window.setTimeout(() => {
       const current = gameRef.current;
       if (!current || current.turn !== "red" || current.mode !== "solo" || busyRef.current) return;
@@ -447,7 +447,7 @@ export default function App() {
       performThrow("red", shot.direction, shot.power);
     }, 650);
     return () => clearTimeout(timer);
-  }, [screen, game?.mode, game?.turn, game?.round, game?.boules.length, performThrow]);
+  }, [screen, animating, game?.mode, game?.turn, game?.round, game?.boules.length, performThrow]);
 
   const humanCanThrow = screen === "playing" && !animating && !!game && (game.mode === "local" || game.turn === "blue");
 

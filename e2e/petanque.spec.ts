@@ -228,6 +228,37 @@ test("bilan de manche : distances au cochonnet affichees", async ({ page }) => {
   await expect(page.getByTestId("next-starter")).toHaveText("Manche suivante : Joueur 2 commence.");
 });
 
+test("solo : Marcel enchaîne deux lancers quand sa boule reste la plus éloignée", async ({ page }) => {
+  await page.goto("./");
+  await page.evaluate(() => {
+    localStorage.setItem("petanque-du-dimanche-v1", JSON.stringify({
+      version: 2,
+      soundEnabled: false,
+      skill: "easy",
+      stats: { wins: 0, losses: 0, rounds: 0, bestRound: 0 },
+      match: {
+        mode: "solo",
+        round: 1,
+        scores: { blue: 0, red: 0 },
+        turn: "red",
+        boulesLeft: { blue: 2, red: 2 },
+        seed: 20261367,
+        boules: [
+          { id: "cochonnet", kind: "cochonnet", x: 500, y: 300, vx: 0, vy: 0, moving: false },
+          { id: "blue-1-1", kind: "blue", x: 500, y: 260, vx: 0, vy: 0, moving: false },
+        ],
+      },
+    }));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /Reprendre la partie/ }).click();
+  await expect(page.getByTestId("turn-status")).toContainText("Marcel");
+  const badge = page.locator(".pt-badge-text");
+  await expect(badge).toContainText("Marcel 1/3", { timeout: 12_000 });
+  await expect(badge).toContainText("Marcel 0/3", { timeout: 12_000 });
+  await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer", { timeout: 12_000 });
+});
+
 test("mobile 320 x 568 : pas de debordement horizontal", async ({ browser }) => {
   const context = await browser.newContext({
     baseURL: test.info().project.use.baseURL,

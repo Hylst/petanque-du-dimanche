@@ -60,6 +60,10 @@
 - [x] Annonce du prochain démarreur sur le bilan de manche
 - [x] Sauvegarde de manche terminée refusée à la reprise et garde sur les lancers
 
+## Version 2.6.1
+
+- [x] Marcel enchaîne deux lancers de suite en solo sans rester bloqué
+
 ## Pistes
 
 - [ ] Terrain provençal avec variantes de météo
