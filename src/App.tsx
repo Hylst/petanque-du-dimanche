@@ -14,6 +14,7 @@ import {
   placeCochonnet,
   scoreRound,
   stepWorld,
+  windForRound,
   type Boule,
   type Team,
   type Vec,
@@ -46,7 +47,7 @@ interface GameState {
   boulesLeft: Scores;
   boules: Boule[];
   seed: number;
-  roundPoints: Scores | null;
+  roundPoints: (Scores & { closest: Team | null }) | null;
   winner: Team | null;
 }
 
@@ -284,6 +285,7 @@ export default function App() {
       setStatus(team === "blue" ? "Boule lancée..." : `${teamName("red", g.mode)} lance...`);
       audioRef.current?.throwBoule();
 
+      const wind = windForRound(g.round, g.seed);
       let world = nextBoules.map((b) => ({ ...b }));
       let last = performance.now();
       let lastClack = 0;
@@ -291,13 +293,14 @@ export default function App() {
         if (screenRef.current !== "playing") return;
         const dt = Math.min(1 / 30, Math.max(0.001, (now - last) / 1000));
         last = now;
-        const result = stepWorld(world, dt);
+        const result = stepWorld(world, dt, wind);
         world = result.boules;
         const topSpeed = world.reduce((max, b) => Math.max(max, Math.hypot(b.vx, b.vy)), 0);
         audioRef.current?.setRoll(topSpeed / 740);
         if (result.collided && now - lastClack > 110) {
           lastClack = now;
-          audioRef.current?.clack(topSpeed / 740);
+          if (result.woodHit) audioRef.current?.clackWood();
+          else audioRef.current?.clack(topSpeed / 740);
         }
         const current = gameRef.current;
         if (!current) return;
@@ -424,6 +427,8 @@ export default function App() {
   };
 
   const soundLabel = save.soundEnabled ? "Couper le son" : "Activer le son";
+  const winRate =
+    save.stats.wins + save.stats.losses > 0 ? Math.round((save.stats.wins / (save.stats.wins + save.stats.losses)) * 100) : 0;
 
   if (screen === "menu") {
     return (
@@ -467,6 +472,7 @@ export default function App() {
         <section className="pt-menu-meta" aria-label="Statistiques et options">
           <div className="pt-stats">
             <span>Parties gagnées : {save.stats.wins}</span>
+            <span>Taux de victoire : {winRate} %</span>
             <span>Manches jouées : {save.stats.rounds}</span>
             <span>Record de manche : {save.stats.bestRound}</span>
           </div>
@@ -487,6 +493,8 @@ export default function App() {
   if (!game) return null;
   const blueName = teamName("blue", game.mode);
   const redName = teamName("red", game.mode);
+  const wind = windForRound(game.round, game.seed);
+  const windStrength = Math.hypot(wind.x, wind.y);
 
   return (
     <main className="pt-app pt-game">
@@ -498,10 +506,19 @@ export default function App() {
         <div className="pt-round">
           <span>Manche {game.round}</span>
           <small>Premier à {TARGET_SCORE}</small>
+          <span className="pt-wind" data-testid="wind">
+            <i aria-hidden style={{ transform: `rotate(${Math.atan2(wind.y, wind.x)}rad)` }}>
+              →
+            </i>
+            {windStrength < 14 ? "Brise" : windStrength < 22 ? "Petit vent" : "Vent"}
+          </span>
         </div>
         <div className={`pt-team red ${game.turn === "red" ? "active" : ""}`}>
           <b>{game.scores.red}</b>
-          <span className="pt-team-name">{redName}</span>
+          <span className="pt-team-name">
+            {redName}
+            {game.turn === "red" && game.mode === "solo" && <span className="pt-thinking" aria-hidden />}
+          </span>
         </div>
         <div className="pt-hud-tools">
           <button type="button" className="pt-btn small" onClick={toggleSound}>
@@ -574,6 +591,9 @@ export default function App() {
             <p className="pt-overlay-total">
               {blueName} {game.scores.blue} - {game.scores.red} {redName}
             </p>
+            {game.roundPoints.closest && (
+              <p className="pt-overlay-closest">Boule la plus proche : {teamName(game.roundPoints.closest, game.mode)}</p>
+            )}
             <button type="button" className="pt-btn primary" onClick={nextRound} autoFocus>
               Manche suivante
             </button>

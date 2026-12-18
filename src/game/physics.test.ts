@@ -14,6 +14,7 @@ import {
   scoreRound,
   simulateThrow,
   stepWorld,
+  windForRound,
   type Boule,
 } from "./physics";
 
@@ -105,5 +106,31 @@ describe("physique de la petanque", () => {
     expect(nextTeam([cochonnet, blueNear, redFar], { blue: 2, red: 0 }, "red")).toBe("blue");
     expect(nextTeam([cochonnet], { blue: 1, red: 1 }, "red")).toBe("red");
     expect(nextTeam([cochonnet, redFar], { blue: 1, red: 1 }, "blue")).toBe("blue");
+  });
+
+  it("derive avec le vent de la manche", () => {
+    const wind = windForRound(3, 42);
+    expect(wind).toEqual(windForRound(3, 42));
+    expect(Math.hypot(wind.x, wind.y)).toBeGreaterThan(0);
+    expect(Math.hypot(wind.x, wind.y)).toBeLessThanOrEqual(30);
+    const calm = simulateThrow([createCochonnet(500, 100)], createBoule("b1", "blue"), { x: 0, y: -1 }, 0.6);
+    const windy = simulateThrow(
+      [createCochonnet(500, 100)],
+      createBoule("b2", "blue"),
+      { x: 0, y: -1 },
+      0.6,
+      { x: 60, y: 0 },
+    );
+    const calmBoule = calm.find((b) => b.kind === "blue")!;
+    const windyBoule = windy.find((b) => b.kind === "blue")!;
+    expect(windyBoule.x).toBeGreaterThan(calmBoule.x + 5);
+  });
+
+  it("signale un choc sur le cochonnet", () => {
+    const cochonnet = createCochonnet(500, 300);
+    const incoming = { ...createBoule("b1", "blue", { x: 500, y: 320 }), vy: -400, moving: true };
+    expect(stepWorld([cochonnet, incoming], 1 / 60).woodHit).toBe(true);
+    const resting = { ...createBoule("b2", "blue", { x: 200, y: 200 }) };
+    expect(stepWorld([cochonnet, resting], 1 / 60).woodHit).toBe(false);
   });
 });

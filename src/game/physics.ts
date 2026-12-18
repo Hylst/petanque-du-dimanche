@@ -81,12 +81,19 @@ export function launch(boule: Boule, direction: Vec, power: number): Boule {
 }
 
 /** Avance la simulation d'un pas dt. Renvoie true tant qu'une boule roule encore. */
-export function stepWorld(boules: Boule[], dt: number): { boules: Boule[]; moving: boolean; collided: boolean } {
+export function stepWorld(
+  boules: Boule[],
+  dt: number,
+  wind: Vec = { x: 0, y: 0 },
+): { boules: Boule[]; moving: boolean; collided: boolean; woodHit: boolean } {
   const next = boules.map((b) => ({ ...b }));
   let collided = false;
+  let woodHit = false;
 
   for (const b of next) {
     if (!b.moving) continue;
+    b.vx += wind.x * dt;
+    b.vy += wind.y * dt;
     const speed = Math.hypot(b.vx, b.vy);
     if (speed <= STOP_SPEED) {
       b.vx = 0;
@@ -143,6 +150,7 @@ export function stepWorld(boules: Boule[], dt: number): { boules: Boule[]; movin
         b.vy += impulse * invMassB * ny;
         if (Math.abs(impulse) > 12) {
           collided = true;
+          if (a.kind === "cochonnet" || b.kind === "cochonnet") woodHit = true;
           if (a.kind !== "cochonnet" || Math.hypot(a.vx, a.vy) > STOP_SPEED) a.moving = Math.hypot(a.vx, a.vy) > STOP_SPEED;
           if (b.kind !== "cochonnet" || Math.hypot(b.vx, b.vy) > STOP_SPEED) b.moving = Math.hypot(b.vx, b.vy) > STOP_SPEED;
         }
@@ -176,15 +184,22 @@ export function stepWorld(boules: Boule[], dt: number): { boules: Boule[]; movin
     }
   }
 
-  return { boules: next, moving: next.some((b) => b.moving), collided };
+  return { boules: next, moving: next.some((b) => b.moving), collided, woodHit };
 }
 
 /** Simule un lancer complet hors rendu, pratique pour les tests et l'IA. */
-export function simulateThrow(boules: Boule[], boule: Boule, direction: Vec, power: number, dt = 1 / 120): Boule[] {
+export function simulateThrow(
+  boules: Boule[],
+  boule: Boule,
+  direction: Vec,
+  power: number,
+  wind: Vec = { x: 0, y: 0 },
+  dt = 1 / 120,
+): Boule[] {
   let world = [...boules.map((b) => ({ ...b })), launch(boule, direction, power)];
   let guard = 0;
   while (guard < 3000) {
-    const res = stepWorld(world, dt);
+    const res = stepWorld(world, dt, wind);
     world = res.boules;
     if (!res.moving) break;
     guard += 1;
@@ -249,4 +264,12 @@ export function nextTeam(boules: Boule[], boulesLeft: Record<Team, number>, fall
   const red = best("red");
   if (blue === red) return fallback;
   return blue > red ? "blue" : "red";
+}
+
+/** Vent de la manche : petit vecteur deterministe, affiche dans le HUD. */
+export function windForRound(round: number, seed: number): Vec {
+  const rng = mulberry32((seed + round * 911) >>> 0);
+  const angle = rng() * Math.PI * 2;
+  const strength = 8 + rng() * 22;
+  return { x: Math.cos(angle) * strength, y: Math.sin(angle) * strength };
 }

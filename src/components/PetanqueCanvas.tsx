@@ -58,6 +58,24 @@ function drawBoule(ctx: CanvasRenderingContext2D, boule: Boule) {
   const r = radiusOf(boule.kind);
   ctx.save();
   ctx.translate(boule.x, boule.y);
+  // trainee de mouvement
+  if (boule.moving) {
+    const speed = Math.hypot(boule.vx, boule.vy);
+    if (speed > 20) {
+      const nx = boule.vx / speed;
+      const ny = boule.vy / speed;
+      const trail = ctx.createLinearGradient(0, 0, -nx * r * 3.4, -ny * r * 3.4);
+      trail.addColorStop(0, "rgba(255, 246, 220, 0.38)");
+      trail.addColorStop(1, "rgba(255, 246, 220, 0)");
+      ctx.strokeStyle = trail;
+      ctx.lineWidth = r * 0.9;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-nx * r * 3.4, -ny * r * 3.4);
+      ctx.stroke();
+    }
+  }
   // ombre portee
   ctx.beginPath();
   ctx.ellipse(2, 4, r * 1.02, r * 0.92, 0, 0, Math.PI * 2);

@@ -22,6 +22,14 @@
 - [x] Jauge de puissance, pastilles de boules et visée au clavier
 - [x] Version affichée et animations coupées en mouvement réduit
 
+## Version 2.1.0
+
+- [x] Vent de manche affiche et actif sur la physique
+- [x] Son de bois au choc du cochonnet
+- [x] Trainees de mouvement des boules
+- [x] Taux de victoire et pastille de reflexion de Marcel
+- [x] Bilan de manche avec la boule la plus proche
+
 ## Pistes
 
 - [ ] Terrain provençal avec variantes de météo

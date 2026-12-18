@@ -39,6 +39,7 @@ test("menu, credits et partie solo au glisser", async ({ page }) => {
     .toBe(true);
   await page.getByRole("button", { name: "Partie solo" }).click();
   await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer");
+  await expect(page.getByTestId("wind")).toContainText(/Brise|Petit vent|Vent/);
   await dragThrow(page, 20, -120);
   await expect(page.getByTestId("turn-status")).toContainText("Marcel", { timeout: 10_000 });
   await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer", { timeout: 30_000 });

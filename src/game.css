@@ -554,3 +554,48 @@ button {
   font-weight: 700;
   color: rgba(59, 36, 18, 0.75);
 }
+
+.pt-wind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6e3a16;
+}
+
+.pt-wind i {
+  display: inline-block;
+  font-style: normal;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.pt-thinking {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: #b93d32;
+  animation: pt-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes pt-pulse {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.pt-overlay-closest {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #6e3a16;
+}

@@ -18,6 +18,8 @@ boule adverse. Premier à 13 points.
   puissance), Espace lance. Espace seul, sans visée, tente un tir assisté vers
   le cochonnet.
 
+Le vent de la manche est affiché dans le HUD : il dévie légèrement les boules.
+
 ## Sauvegarde
 
 Les statistiques (parties gagnées, manches jouées, record de manche), le
