@@ -111,6 +111,67 @@ test("reprise : une partie en cours revient apres rechargement", async ({ page }
   await expect(page.locator(".pt-round")).toContainText("Manche 1");
 });
 
+test("regles du jeu : modale accessible et fermeture par Echap", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Règles du jeu" }).click();
+  const dialog = page.getByRole("dialog", { name: "Règles du jeu" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("13 points");
+  await expect(dialog).toContainText("vent de la manche");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Règles du jeu" }).click();
+  await page.getByRole("button", { name: "J'ai compris" }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("Marcel : le niveau choisi est memorise", async ({ page }) => {
+  await page.goto("./");
+  const easy = page.getByRole("button", { name: "Tranquille" });
+  const hard = page.getByRole("button", { name: "Terrible" });
+  await expect(easy).toHaveAttribute("aria-pressed", "false");
+  await hard.click();
+  await expect(hard).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /Partie solo/ })).toContainText("ne rate presque jamais");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Terrible" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /Partie solo/ })).toContainText("ne rate presque jamais");
+});
+
+test("bilan de manche : distances au cochonnet affichees", async ({ page }) => {
+  await page.goto("./");
+  await page.evaluate(() => {
+    localStorage.setItem("petanque-du-dimanche-v1", JSON.stringify({
+      version: 2,
+      soundEnabled: false,
+      skill: "normal",
+      stats: { wins: 0, losses: 0, rounds: 0, bestRound: 0 },
+      match: {
+        mode: "local",
+        round: 1,
+        scores: { blue: 0, red: 0 },
+        turn: "blue",
+        boulesLeft: { blue: 1, red: 0 },
+        seed: 20261215,
+        boules: [
+          { id: "cochonnet", kind: "cochonnet", x: 500, y: 300, vx: 0, vy: 0, moving: false },
+          { id: "blue-1-1", kind: "blue", x: 480, y: 300, vx: 0, vy: 0, moving: false },
+          { id: "red-1-1", kind: "red", x: 560, y: 300, vx: 0, vy: 0, moving: false },
+        ],
+      },
+    }));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /Reprendre la partie/ }).click();
+  await dragThrow(page, 0, -110);
+  const dialog = page.getByRole("dialog", { name: "Manche terminée" });
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  const distances = page.getByTestId("round-distances");
+  await expect(distances).toContainText("Distance au cochonnet");
+  await expect(distances).toContainText("Joueur 1");
+  await expect(distances).toContainText("cm");
+});
+
 test("mobile 320 x 568 : pas de debordement horizontal", async ({ browser }) => {
   const context = await browser.newContext({
     baseURL: test.info().project.use.baseURL,

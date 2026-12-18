@@ -22,8 +22,9 @@ describe("sauvegarde de La Petanque du Dimanche", () => {
     expect(normalizeSave(null)).toEqual(defaultSave());
     expect(normalizeSave("oups")).toEqual(defaultSave());
     expect(normalizeSave({ soundEnabled: "non", stats: { wins: -4, rounds: "x" } })).toEqual({
-      version: 1,
+      version: 2,
       soundEnabled: true,
+      skill: "normal",
       stats: { wins: 0, losses: 0, rounds: 0, bestRound: 0 },
       match: null,
     });
@@ -31,7 +32,7 @@ describe("sauvegarde de La Petanque du Dimanche", () => {
 
   it("normalise les compteurs et conserve le son coupe", () => {
     const save = normalizeSave({ version: 9, soundEnabled: false, stats: { wins: 2.9, losses: 1, rounds: 5, bestRound: 99 } });
-    expect(save).toEqual({ version: 1, soundEnabled: false, stats: { wins: 2, losses: 1, rounds: 5, bestRound: 13 }, match: null });
+    expect(save).toEqual({ version: 2, soundEnabled: false, skill: "normal", stats: { wins: 2, losses: 1, rounds: 5, bestRound: 13 }, match: null });
   });
 
   it("enregistre les manches et les issues sans depasser la cible", () => {
@@ -60,6 +61,8 @@ describe("sauvegarde de La Petanque du Dimanche", () => {
       seed: 20261215,
     };
     expect(normalizeSave({ version: 1, match }).match).toEqual(match);
+    expect(normalizeSave({ version: 2, skill: "hard", match }).skill).toBe("hard");
+    expect(normalizeSave({ version: 2, skill: "triche" }).skill).toBe("normal");
     expect(normalizeSave({ version: 1, match: { mode: "x", boules } }).match).toBeNull();
     expect(normalizeSave({ version: 1, match: { mode: "solo", boules: [] } }).match).toBeNull();
     expect(normalizeSave({ version: 1 }).match).toBeNull();
@@ -67,8 +70,8 @@ describe("sauvegarde de La Petanque du Dimanche", () => {
 
   it("persiste et survit a un stockage qui leve", () => {
     const storage = memoryStorage();
-    persistSave({ version: 1, soundEnabled: false, stats: { wins: 1, losses: 0, rounds: 2, bestRound: 4 }, match: null }, storage);
-    expect(loadSave(storage)).toEqual({ version: 1, soundEnabled: false, stats: { wins: 1, losses: 0, rounds: 2, bestRound: 4 }, match: null });
+    persistSave({ version: 2, soundEnabled: false, skill: "easy", stats: { wins: 1, losses: 0, rounds: 2, bestRound: 4 }, match: null }, storage);
+    expect(loadSave(storage)).toEqual({ version: 2, soundEnabled: false, skill: "easy", stats: { wins: 1, losses: 0, rounds: 2, bestRound: 4 }, match: null });
     const broken = {
       getItem: () => {
         throw new Error("non");

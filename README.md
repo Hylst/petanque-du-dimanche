@@ -27,6 +27,13 @@ réglage du son et la manche en cours sont conservés localement dans une
 sauvegarde versionnée tolérante aux données abîmées. Après un rechargement,
 le menu propose de reprendre la partie là où elle s'était arrêtée.
 
+## Niveaux de Marcel
+
+En solo, Marcel joue à trois niveaux : Tranquille, Habituel et Terrible. Le
+choix est mémorisé avec le son, les statistiques et la partie en cours. Une
+modale de règles explique le comptage et l'effet du vent, et le bilan de manche
+affiche la distance au cochonnet de chaque équipe en centimètres.
+
 ## Commandes
 
 ```bash

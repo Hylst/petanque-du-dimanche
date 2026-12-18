@@ -1,4 +1,4 @@
-import { COURT, clamp, type Boule, type BouleKind, type Team } from "./physics";
+import { COURT, clamp, type AiSkill, type Boule, type BouleKind, type Team } from "./physics";
 
 export const SAVE_KEY = "petanque-du-dimanche-v1";
 
@@ -23,8 +23,9 @@ export interface SavedMatch {
 }
 
 export interface SaveData {
-  version: 1;
+  version: 2;
   soundEnabled: boolean;
+  skill: AiSkill;
   stats: SaveStats;
   match: SavedMatch | null;
 }
@@ -33,8 +34,9 @@ type StorageLike = Pick<Storage, "getItem" | "setItem">;
 
 export function defaultSave(): SaveData {
   return {
-    version: 1,
+    version: 2,
     soundEnabled: true,
+    skill: "normal",
     stats: { wins: 0, losses: 0, rounds: 0, bestRound: 0 },
     match: null,
   };
@@ -95,9 +97,11 @@ export function normalizeSave(raw: unknown): SaveData {
   if (!raw || typeof raw !== "object") return base;
   const data = raw as Record<string, unknown>;
   const stats = data.stats && typeof data.stats === "object" ? (data.stats as Record<string, unknown>) : {};
+  const skill: AiSkill = data.skill === "easy" || data.skill === "hard" ? data.skill : "normal";
   return {
-    version: 1,
+    version: 2,
     soundEnabled: typeof data.soundEnabled === "boolean" ? data.soundEnabled : true,
+    skill,
     stats: {
       wins: count(stats.wins),
       losses: count(stats.losses),

@@ -11,10 +11,12 @@ import {
   mulberry32,
   nextTeam,
   placeCochonnet,
+  roundDistances,
   scoreRound,
   simulateThrow,
   stepWorld,
   windForRound,
+  type AiSkill,
   type Boule,
 } from "./physics";
 
@@ -124,6 +126,36 @@ describe("physique de la petanque", () => {
     const calmBoule = calm.find((b) => b.kind === "blue")!;
     const windyBoule = windy.find((b) => b.kind === "blue")!;
     expect(windyBoule.x).toBeGreaterThan(calmBoule.x + 5);
+  });
+
+  it("donne trois niveaux de precision a Marcel", () => {
+    const target = { x: 500, y: 260 };
+    const idealAngle = Math.atan2(target.y - COURT.launch.y, target.x - COURT.launch.x);
+    const idealShot = computeAiShot(COURT.launch, target, 1, "hard");
+    const averageError = (skill: AiSkill) => {
+      let sum = 0;
+      for (let seed = 1; seed <= 24; seed += 1) {
+        const shot = computeAiShot(COURT.launch, target, seed, skill);
+        const angle = Math.atan2(shot.direction.y, shot.direction.x);
+        sum += Math.abs(angle - idealAngle) + Math.abs(shot.power - idealShot.power) * 0.4;
+      }
+      return sum / 24;
+    };
+    expect(averageError("hard")).toBeLessThan(averageError("normal"));
+    expect(averageError("normal")).toBeLessThan(averageError("easy"));
+    expect(computeAiShot(COURT.launch, target, 9, "easy")).toEqual(computeAiShot(COURT.launch, target, 9, "easy"));
+  });
+
+  it("mesure les distances au cochonnet en centimetres", () => {
+    const co = createCochonnet(500, 300);
+    const boules: Boule[] = [
+      co,
+      createBoule("b1", "blue", { x: 510, y: 300 }),
+      createBoule("b2", "blue", { x: 600, y: 300 }),
+      createBoule("r1", "red", { x: 500, y: 330 }),
+    ];
+    expect(roundDistances(boules)).toEqual({ blue: 20, red: 60 });
+    expect(roundDistances([co])).toEqual({ blue: null, red: null });
   });
 
   it("signale un choc sur le cochonnet", () => {

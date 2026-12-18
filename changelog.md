@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0 - 2026-12-18
+
+- Trois niveaux de Marcel : Tranquille, Habituel et Terrible, choisis au menu et mémorisés dans la sauvegarde.
+- Modale de règles du jeu accessible au menu, fermée par Échap ou le bouton J'ai compris.
+- Bilan de manche avec la distance au cochonnet de chaque équipe, en centimètres.
+- Sauvegarde version 2, migration silencieuse des anciennes parties en niveau Habituel.
+
 ## 2.1.0 - 2026-12-18
 
 - Vent de manche affiché dans le HUD, qui dévie légèrement les boules.

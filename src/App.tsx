@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PetanqueCanvas, type AimPreview } from "./components/PetanqueCanvas";
 import { PetanqueAudio } from "./game/audio";
 import {
+  AI_SKILLS,
   BOULES_PER_TEAM,
   COURT,
   TARGET_SCORE,
@@ -12,9 +13,11 @@ import {
   launch,
   nextTeam,
   placeCochonnet,
+  roundDistances,
   scoreRound,
   stepWorld,
   windForRound,
+  type AiSkill,
   type Boule,
   type Team,
   type Vec,
@@ -69,6 +72,18 @@ function makeRound(mode: Mode, round: number, scores: Scores): GameState {
   };
 }
 
+const SKILL_LABELS: Record<AiSkill, string> = {
+  easy: "Tranquille",
+  normal: "Habituel",
+  hard: "Terrible",
+};
+
+const SKILL_NOTES: Record<AiSkill, string> = {
+  easy: "Contre Marcel, qui vise le cochonnet avec indulgence.",
+  normal: "Contre Marcel, qui vise le cochonnet sans trembler.",
+  hard: "Contre Marcel, qui ne rate presque jamais le cochonnet.",
+};
+
 function teamName(team: Team, mode: Mode, short = false): string {
   if (team === "blue") return short ? "Bleu" : mode === "solo" ? "Vous" : "Joueur 1";
   return short ? "Rouge" : mode === "solo" ? "Marcel" : "Joueur 2";
@@ -102,8 +117,18 @@ export default function App() {
   const rafRef = useRef<number | null>(null);
   const audioRef = useRef<PetanqueAudio | null>(null);
   const [status, setStatus] = useState("");
+  const [showRules, setShowRules] = useState(false);
 
   if (!audioRef.current) audioRef.current = new PetanqueAudio();
+
+  useEffect(() => {
+    if (!showRules) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowRules(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showRules]);
 
   const applySave = useCallback((next: SaveData) => {
     const clean = normalizeSave(next);
@@ -140,6 +165,11 @@ export default function App() {
       audioRef.current?.dispose();
     };
   }, []);
+
+  const chooseSkill = (skill: AiSkill) => {
+    audioRef.current?.click();
+    applySave({ ...saveRef.current, skill });
+  };
 
   const toggleSound = () => {
     const next = normalizeSave({ ...saveRef.current, soundEnabled: !saveRef.current.soundEnabled });
@@ -327,7 +357,12 @@ export default function App() {
       if (!current || current.turn !== "red" || current.mode !== "solo" || busyRef.current) return;
       const cochonnet = current.boules.find((b) => b.kind === "cochonnet");
       if (!cochonnet) return;
-      const shot = computeAiShot(COURT.launch, cochonnet, current.seed + current.round * 31 + current.boules.length);
+      const shot = computeAiShot(
+        COURT.launch,
+        cochonnet,
+        current.seed + current.round * 31 + current.boules.length,
+        saveRef.current.skill,
+      );
       performThrow("red", shot.direction, shot.power);
     }, 650);
     return () => clearTimeout(timer);
@@ -460,9 +495,24 @@ export default function App() {
               </small>
             </button>
           )}
+          <div className="pt-skill" role="group" aria-label="Niveau de Marcel">
+            <span className="pt-skill-title">Marcel joue :</span>
+            {AI_SKILLS.map((skill) => (
+              <button
+                key={skill}
+                type="button"
+                className={`pt-skill-btn ${save.skill === skill ? "on" : ""}`}
+                aria-pressed={save.skill === skill}
+                data-skill={skill}
+                onClick={() => chooseSkill(skill)}
+              >
+                {SKILL_LABELS[skill]}
+              </button>
+            ))}
+          </div>
           <button type="button" className={`pt-btn pt-mode ${save.match ? "" : "primary"}`} onClick={() => startMatch("solo")}>
             Partie solo
-            <small>Contre Marcel, qui vise le cochonnet sans trembler.</small>
+            <small>{SKILL_NOTES[save.skill]}</small>
           </button>
           <button type="button" className="pt-btn pt-mode" onClick={() => startMatch("local")}>
             Deux joueurs
@@ -476,10 +526,33 @@ export default function App() {
             <span>Manches jouées : {save.stats.rounds}</span>
             <span>Record de manche : {save.stats.bestRound}</span>
           </div>
-          <button type="button" className="pt-btn small" onClick={toggleSound}>
-            {soundLabel}
-          </button>
+          <div className="pt-menu-tools">
+            <button type="button" className="pt-btn small" onClick={() => { audioRef.current?.click(); setShowRules(true); }}>
+              Règles du jeu
+            </button>
+            <button type="button" className="pt-btn small" onClick={toggleSound}>
+              {soundLabel}
+            </button>
+          </div>
         </section>
+        {showRules && (
+          <div className="pt-overlay" role="dialog" aria-modal="true" aria-label="Règles du jeu">
+            <div className="pt-panel pt-rules">
+              <p className="pt-kicker">Mode d'emploi</p>
+              <h2>Règles du jeu</h2>
+              <ul>
+                <li>Chaque équipe lance trois boules. Le cochonnet est posé au hasard au début de la manche.</li>
+                <li>Une boule plus proche que la meilleure adverse rapporte un point. L'équipe la plus éloignée rejoue jusqu'à épuiser ses boules.</li>
+                <li>La première équipe à 13 points gagne la partie.</li>
+                <li>Le vent de la manche dévie les boules : la flèche du HUD indique sa direction.</li>
+                <li>Glissez sur le terrain vers le haut pour lancer, ou utilisez les flèches du clavier et Espace.</li>
+              </ul>
+              <button type="button" className="pt-btn primary" onClick={() => setShowRules(false)} autoFocus>
+                J'ai compris
+              </button>
+            </div>
+          </div>
+        )}
         <footer className="pt-credit">
           Créé par Geoffroy Streit (Hylst), avec l'aide d'une IA. Graphismes générés par IA.
         </footer>
@@ -495,6 +568,7 @@ export default function App() {
   const redName = teamName("red", game.mode);
   const wind = windForRound(game.round, game.seed);
   const windStrength = Math.hypot(wind.x, wind.y);
+  const distances = screen === "roundEnd" ? roundDistances(game.boules) : null;
 
   return (
     <main className="pt-app pt-game">
@@ -593,6 +667,12 @@ export default function App() {
             </p>
             {game.roundPoints.closest && (
               <p className="pt-overlay-closest">Boule la plus proche : {teamName(game.roundPoints.closest, game.mode)}</p>
+            )}
+            {distances && (distances.blue !== null || distances.red !== null) && (
+              <p className="pt-overlay-distances" data-testid="round-distances">
+                Distance au cochonnet : {blueName} {distances.blue !== null ? `${distances.blue} cm` : "aucune boule"} · {redName}{" "}
+                {distances.red !== null ? `${distances.red} cm` : "aucune boule"}
+              </p>
             )}
             <button type="button" className="pt-btn primary" onClick={nextRound} autoFocus>
               Manche suivante

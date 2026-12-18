@@ -232,21 +232,48 @@ export function scoreRound(boules: Boule[]): { blue: number; red: number; closes
   return winner === "blue" ? { blue: points, red: 0, closest: winner } : { blue: 0, red: points, closest: winner };
 }
 
+export type AiSkill = "easy" | "normal" | "hard";
+
+export const AI_SKILLS: AiSkill[] = ["easy", "normal", "hard"];
+
 export interface AiShot {
   direction: Vec;
   power: number;
 }
 
-/** Tir de Marcel : vise le cochonnet avec un petit flottement deterministe. */
-export function computeAiShot(origin: Vec, target: Vec, seed: number): AiShot {
+// Flottement du tir de Marcel selon son niveau : plus il est habile, plus il vise juste.
+const AI_JITTER: Record<AiSkill, { angle: number; power: number }> = {
+  easy: { angle: 0.26, power: 0.15 },
+  normal: { angle: 0.11, power: 0.07 },
+  hard: { angle: 0.035, power: 0.025 },
+};
+
+/** Tir de Marcel : vise le cochonnet avec un flottement deterministe selon son niveau. */
+export function computeAiShot(origin: Vec, target: Vec, seed: number, skill: AiSkill = "normal"): AiShot {
   const rng = mulberry32(seed);
+  const jitter = AI_JITTER[skill] ?? AI_JITTER.normal;
   const dx = target.x - origin.x;
   const dy = target.y - origin.y;
   const dist = Math.hypot(dx, dy);
-  const angle = Math.atan2(dy, dx) + (rng() - 0.5) * 0.11;
+  const angle = Math.atan2(dy, dx) + (rng() - 0.5) * jitter.angle;
   const needed = Math.sqrt(2 * FRICTION * Math.max(20, dist)) * 1.04;
-  const power = clamp((needed - 180) / 560 + (rng() - 0.5) * 0.07, 0.18, 0.96);
+  const power = clamp((needed - 180) / 560 + (rng() - 0.5) * jitter.power, 0.18, 0.96);
   return { direction: { x: Math.cos(angle), y: Math.sin(angle) }, power };
+}
+
+/** Unites du terrain vers centimetres reels (terrain d'environ 15 metres). */
+export const CENTIMETERS_PER_UNIT = 2;
+
+/** Distance de la boule la plus proche de chaque equipe au cochonnet, en centimetres. */
+export function roundDistances(boules: Boule[]): { blue: number | null; red: number | null } {
+  const cochonnet = boules.find((b) => b.kind === "cochonnet");
+  if (!cochonnet) return { blue: null, red: null };
+  const nearest = (team: Team): number | null => {
+    const list = boules.filter((b) => b.kind === team);
+    if (!list.length) return null;
+    return Math.round(Math.min(...list.map((b) => distance(b, cochonnet))) * CENTIMETERS_PER_UNIT);
+  };
+  return { blue: nearest("blue"), red: nearest("red") };
 }
 
 /** Ordre de jeu reel : l'equipe la plus eloignee du cochonnet rejoue tant qu'il lui reste des boules. */

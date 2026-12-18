@@ -599,3 +599,69 @@ button {
   font-weight: 700;
   color: #6e3a16;
 }
+
+.pt-skill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pt-skill-title {
+  font-weight: 700;
+  color: var(--pt-cream);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.pt-skill-btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 246, 228, 0.55);
+  background: rgba(59, 36, 18, 0.45);
+  color: var(--pt-cream);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pt-skill-btn.on {
+  background: var(--pt-cream);
+  color: var(--pt-ink);
+  border-color: var(--pt-cream);
+}
+
+.pt-skill-btn:focus-visible {
+  outline: 3px solid var(--pt-sand);
+  outline-offset: 2px;
+}
+
+.pt-menu-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pt-menu > .pt-overlay {
+  position: fixed;
+}
+
+.pt-rules {
+  text-align: left;
+  max-width: min(560px, 92vw);
+}
+
+.pt-rules ul {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  line-height: 1.4;
+}
+
+.pt-overlay-distances {
+  margin: 8px 0 0;
+  font-weight: 700;
+  color: var(--pt-ink);
+}

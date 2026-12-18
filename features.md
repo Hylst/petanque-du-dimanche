@@ -30,6 +30,13 @@
 - [x] Taux de victoire et pastille de reflexion de Marcel
 - [x] Bilan de manche avec la boule la plus proche
 
+## Version 2.2.0
+
+- [x] Trois niveaux de Marcel (Tranquille, Habituel, Terrible) mémorisés
+- [x] Modale de règles du jeu au menu, fermable au clavier
+- [x] Distances au cochonnet affichées au bilan de manche
+- [x] Sauvegarde version 2 avec migration depuis la version 1
+
 ## Pistes
 
 - [ ] Terrain provençal avec variantes de météo
