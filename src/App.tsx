@@ -590,9 +590,9 @@ export default function App() {
         <img
           className="pt-menu-art"
           src={`${import.meta.env.BASE_URL}images/menu-petanque.webp`}
-          alt=""
-          width={768}
-          height={384}
+          alt="Cochonnet en bois et boules bleues et rouges sur une terre battue en Provence."
+          width={1024}
+          height={512}
         />
         <p className="pt-intro">
           Un carré de terre battue, trois boules par équipe et Marcel, à trois niveaux d'exigence.

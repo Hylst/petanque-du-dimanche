@@ -39,6 +39,8 @@ test("menu, credits et partie solo au glisser", async ({ page }) => {
   await expect
     .poll(() => menuArt.evaluate((element) => (element as HTMLImageElement).complete && (element as HTMLImageElement).naturalWidth > 0))
     .toBe(true);
+  expect(await menuArt.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThanOrEqual(800);
+  await expect(menuArt).toHaveAttribute("alt", /cochonnet/i);
   await page.getByRole("button", { name: "Partie solo" }).click();
   await expect(page.getByTestId("turn-status")).toContainText("À vous de lancer");
   await expect(page.getByTestId("wind")).toContainText(/Brise|Petit vent|Vent/);

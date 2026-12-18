@@ -73,8 +73,9 @@ button {
 
 .pt-menu-art {
   position: relative;
-  width: min(440px, 92%);
-  height: 132px;
+  width: min(520px, 94%);
+  height: auto;
+  aspect-ratio: 2 / 1;
   object-fit: cover;
   border-radius: 16px;
   border: 2px solid rgba(66, 35, 14, 0.28);
