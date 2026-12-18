@@ -74,6 +74,14 @@
 - [x] Météo de manche (soleil, ciel voilé, mistral) affichée dans le HUD
 - [x] Ambiance météo dessinée sur le terrain (lumière, nuages, poussière)
 
+## Version 2.9.0
+
+- [x] Trois techniques de lancer : Roulé, Demi-portée et Portée, sélecteur dans le HUD et touches 1, 2, 3
+- [x] Aperçu de visée adapté au style (arc et réticule d'atterrissage, point d'arrêt prévu, vent compris)
+- [x] Boules en vol qui passent au-dessus des autres, subissent le vent et atterrissent selon la technique
+- [x] Terrain enrichi (ratissage, graviers, décor provençal, cercle à la craie, poussière, météo renforcée) et boules plus réalistes
+- [x] Nouvelle illustration d'intro 2:1 avec cochonnet et boules sur terre battue en Provence
+
 ## Pistes
 
 - [ ] Vérification sur appareils iOS et Android réels

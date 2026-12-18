@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.9.0 - 2026-12-18
+
+- Trois techniques de lancer : Roulé au sol, Demi-portée (petit lob qui passe au-dessus des boules et roule un peu) et Portée (grand lob qui atterrit presque sur place). Sélecteur dans le HUD, touches 1, 2 et 3, aide affichée sous les boutons.
+- Aperçu de visée adapté au style : trait et cible fantôme pour le Roulé, arc pointillé, réticule d'atterrissage et roulage restant pour les lobs, vent compris. Les boules en vol ont une ombre décalée et grossissent légèrement.
+- Physique : une boule en vol ignore la friction et les collisions, subit davantage le vent, puis atterrit et roule selon la technique. Marcel joue toujours au Roulé.
+- Terrain et boules plus riches : traces de ratissage, graviers et poussière fine, ombre d'arbre adoucie, lavande et branches d'olivier aux coins, cercle de lancer à la craie, poussière soulevée à l'atterrissage et à l'arrêt, météo renforcée.
+- Nouvelle illustration d'intro peinte en local (cochonnet en bois, boules bleues et rouges sur une terre battue provençale), affichée en 2:1.
+- Sauvegarde version 2 inchangée, une boule en vol reprise d'une sauvegarde revient au sol.
+- Tests Vitest de physique et de sauvegarde, test E2E du sélecteur, du clavier et d'un lancer en Portée.
+
 ## 2.8.0 - 2026-12-18
 
 - Météo de manche : soleil, ciel voilé ou mistral selon le vent, affichée dans le HUD et représentée sur le terrain (lumière dorée, passages nuageux ou poussière soulevée).

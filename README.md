@@ -16,7 +16,13 @@ boule adverse. Premier à 13 points.
 - **Deux joueurs** : à tour de rôle sur le même écran.
 - **Clavier** : les flèches visent (gauche/droite pour l'angle, haut/bas pour la
   puissance), Espace lance. Espace seul, sans visée, tente un tir assisté vers
-  le cochonnet.
+  le cochonnet. Les touches 1, 2 et 3 changent de technique de lancer.
+
+Trois techniques de lancer : **Roulé** (au sol), **Demi-portée** (petit lob qui
+passe au-dessus des boules et roule un peu) et **Portée** (grand lob qui
+atterrit presque sur place, sensible au vent). Le sélecteur est dans le HUD et
+l'aperçu de visée dessine l'arc, le réticule d'atterrissage et le point d'arrêt
+prévu. Marcel joue toujours au roulé.
 
 Le vent de la manche est affiché dans le HUD : il dévie légèrement les boules.
 La météo suit le vent : soleil, ciel voilé ou mistral, avec son ambiance sur le
